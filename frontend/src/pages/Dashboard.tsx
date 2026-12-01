@@ -2,7 +2,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { SourceBadge } from "../components/SourceBadge";
-import { EmptyState, ErrorState, LoadingState, Segmented } from "../components/ui";
+import { EmptyState, ErrorState, LoadingState, PageHeader, Segmented } from "../components/ui";
 import { funnelStepLabel, reasonCodeLabel, sourceMeta } from "../lib/labels";
 import { formatDate, formatMonth } from "../lib/format";
 import type { components } from "../api/schema";
@@ -42,10 +42,14 @@ function shortDate(iso: string): string {
   return formatDate(iso).slice(0, 5); // ДД.ММ
 }
 
-function Panel({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
+// Редизайн 01.12.2026: короткое название графика, вывод — мелкой строкой под ним.
+function Panel({ title, note, children }: { title: string; note?: string | null; children: ReactNode }) {
   return (
-    <section className={wide ? "dash-panel dash-panel--wide" : "dash-panel"}>
-      <h3 className="dash-panel__title">{title}</h3>
+    <section className="dash-panel">
+      <header className="dash-panel__head">
+        <h3 className="dash-panel__title">{title}</h3>
+        {note && <p className="dash-panel__note">{note}</p>}
+      </header>
       {children}
     </section>
   );
@@ -241,13 +245,8 @@ export function DashboardPage() {
   const d = query.data;
 
   return (
-    <section className="pg dashboard">
-      <header className="pg-head">
-        <div>
-          <h1>Аналитика</h1>
-          <p className="pg-head__sub">Заявки и решения за период.</p>
-        </div>
-      </header>
+    <section className="dashboard">
+      <PageHeader title="Аналитика" />
 
       <div className="dash-period">
         <Segmented
@@ -325,7 +324,7 @@ function DashboardBody({ d }: { d: Summary }) {
   return (
     <>
       {/* Договоры ведёт CRM — просрочки портфеля и когорт выдач здесь нет. */}
-      <div className="dash-kpis dash-kpis--3">
+      <div className="dash-strip">
         <Kpi label="Заявок" value={String(submitted)} hint={`с решением: ${weeklyDecided}`} />
         <Kpi
           label="Одобрено"
@@ -342,15 +341,16 @@ function DashboardBody({ d }: { d: Summary }) {
       </div>
 
       <div className="dash-grid">
-        <Panel title={submitted === 0 ? "Воронка заявок" : `До одобрения доходит ${pct(approved, submitted)} поданных заявок`}>
+        <Panel title="Воронка" note={submitted === 0 ? null : `До одобрения доходит ${pct(approved, submitted)} поданных заявок`}>
           <Funnel data={d} />
         </Panel>
         <Panel
-          title={weeklyDecided === 0 ? "Одобрения по неделям" : `Одобряем ${pct(weeklyApproved, weeklyDecided)} решений`}
+          title="Одобрения по неделям"
+          note={weeklyDecided === 0 ? null : `Одобряем ${pct(weeklyApproved, weeklyDecided)} решений`}
         >
           <WeeklyApproval data={d} />
         </Panel>
-        <Panel title={reasons[0] ? `Главная причина отказа — «${reasonCodeLabel(reasons[0].reason_code)}»` : "Причины отказов"}>
+        <Panel title="Причины отказов" note={reasons[0] ? `Чаще всего — «${reasonCodeLabel(reasons[0].reason_code)}»` : null}>
           <RejectionReasons data={d} />
         </Panel>
         <Panel title="Балл БКИ по решениям">
@@ -359,12 +359,13 @@ function DashboardBody({ d }: { d: Summary }) {
       </div>
 
       <details className="dash-more">
-        <summary>Ещё показатели — работа операторов и источников</summary>
+        <summary>Ещё показатели</summary>
       <div className="dash-grid dash-grid--3">
         <Panel
-          title={
+          title="Решения, изменённые вручную"
+          note={
             d.overrides.applications_total === 0
-              ? "Ручные переопределения"
+              ? null
               : `Оператор меняет решение системы в ${pct(d.overrides.overridden, d.overrides.applications_total)} заявок`
           }
         >
@@ -390,9 +391,10 @@ function DashboardBody({ d }: { d: Summary }) {
         </Panel>
 
         <Panel
-          title={
+          title="Доступность источников"
+          note={
             d.source_availability.length === 0
-              ? "Недоступность источников"
+              ? null
               : !worstSource
                 ? "Источники работают стабильно"
                 : `Чаще всего недоступен источник «${sourceMeta(worstSource.source).label}» (${pct(worstSource.unavailable, worstSource.total)})`
@@ -417,7 +419,7 @@ function DashboardBody({ d }: { d: Summary }) {
           )}
         </Panel>
 
-        <Panel title={attempts === 0 ? "БКИ по месяцам" : `${pct(successful, attempts)} платных запросов в БКИ возвращают отчёт`}>
+        <Panel title="Запросы в БКИ" note={attempts === 0 ? null : `${pct(successful, attempts)} платных запросов возвращают отчёт`}>
           {d.bki_monthly.length === 0 ? (
             <EmptyState title="Запросов в БКИ за период нет" />
           ) : (

@@ -1,23 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import { Badge } from "../components/Badge";
-import { ErrorState, LoadingState } from "../components/ui";
-import { applicationStatusLabel } from "../lib/labels";
-import { formatDate, formatDateTime, initialsOf } from "../lib/format";
+import { BackLink, ErrorState, LoadingState } from "../components/ui";
+import { applicationStatusLabel, applicationTone } from "../lib/labels";
+import { formatDate, formatDateTime } from "../lib/format";
 
-// Цвет точки заявки в ленте — как полоса исхода в карточке заявки.
-function statusTone(status: string): "ok" | "bad" | "warn" | "none" {
-  if (status === "approved" || status === "contracted") return "ok";
-  if (status === "rejected_a" || status === "rejected_b" || status === "expired") return "bad";
-  if (status === "gray_zone") return "warn";
-  return "none";
-}
-
-// Карточка клиента (вид от 16.11.2026): шапка как у заявки — аватар, ФИО,
-// дата рождения и телефон; ряд цифр по заявкам; ниже — лента обращений.
+// Карточка клиента (редизайн 01.12.2026): ФИО крупно, под ним дата рождения
+// и телефон; цифры по заявкам — одной строкой; ниже — заявки таблицей, как
+// в списке заявок. Без аватаров и плашек.
 export function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const query = useQuery({
     queryKey: ["client", id],
@@ -36,80 +29,80 @@ export function ClientDetailPage() {
 
   const client = query.data;
   const apps = client.applications;
-  const tones = apps.map((a) => statusTone(a.status));
+  const tones = apps.map((a) => applicationTone(a.status));
   const count = (tone: string) => tones.filter((t) => t === tone).length;
   const lastAt = apps.length > 0 ? apps.map((a) => a.submitted_at).sort().at(-1)! : null;
 
+  function openRow(e: React.MouseEvent, appId: string) {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    if (window.getSelection()?.toString()) return;
+    const url = `/applications/${appId}`;
+    if (e.ctrlKey || e.metaKey) window.open(url, "_blank");
+    else navigate(url);
+  }
+
   return (
-    <section className="pg">
-      <p className="back-link">
-        <Link to="/clients">← Клиенты</Link>
-      </p>
+    <section>
+      <BackLink to="/clients" label="Клиенты" />
 
-      <section className="ah cd-head" aria-label="Клиент">
-        <div className="ah__top">
-          <div className="ah__who">
-            <div className="ah__avatar" aria-hidden="true">
-              {initialsOf(client.name)}
-            </div>
-            <div className="ah__who-text">
-              <h1 className="ah__name">{client.name}</h1>
-              <p className="ah__meta">
-                <span>д.р. {client.birth_date ? formatDate(client.birth_date) : "—"}</span>
-                <span>{client.phone ?? "телефона нет"}</span>
-              </p>
-            </div>
-          </div>
+      <header className="cl-head">
+        <h1>{client.name}</h1>
+        <p className="cl-head__meta">
+          <span>{client.birth_date ? `${formatDate(client.birth_date)} г. р.` : "дата рождения не указана"}</span>
+          <span>{client.phone ?? "телефона нет"}</span>
+        </p>
+      </header>
+
+      <dl className="cl-stats">
+        <div>
+          <dt>Заявок</dt>
+          <dd>{apps.length}</dd>
         </div>
-        <dl className="ah__facts cd-facts">
-          <div className="ah__fact">
-            <dt>Заявок</dt>
-            <dd>{apps.length}</dd>
-          </div>
-          <div className="ah__fact">
-            <dt>Одобрено</dt>
-            <dd className={count("ok") > 0 ? "cd-num cd-num--ok" : "cd-num"}>{count("ok")}</dd>
-          </div>
-          <div className="ah__fact">
-            <dt>Отказов</dt>
-            <dd className={count("bad") > 0 ? "cd-num cd-num--bad" : "cd-num"}>{count("bad")}</dd>
-          </div>
-          <div className="ah__fact">
-            <dt>Последняя</dt>
-            <dd>{lastAt ? formatDateTime(lastAt) : "—"}</dd>
-          </div>
-        </dl>
-      </section>
+        <div>
+          <dt>Одобрено</dt>
+          <dd className={count("approve") > 0 ? "text-ok" : undefined}>{count("approve")}</dd>
+        </div>
+        <div>
+          <dt>Отказов</dt>
+          <dd className={count("reject") > 0 ? "text-bad" : undefined}>{count("reject")}</dd>
+        </div>
+        <div>
+          <dt>Последняя</dt>
+          <dd>{lastAt ? formatDateTime(lastAt) : "—"}</dd>
+        </div>
+      </dl>
 
-      <section className="pf-card cd-history" aria-labelledby="cd-history-title">
-        <h2 id="cd-history-title" className="pf-section-title">
-          История обращений
-        </h2>
-        {apps.length === 0 ? (
-          <p className="muted">Заявок нет.</p>
-        ) : (
-          <ol className="cd-timeline">
-            {apps.map((a, i) => (
-              <li key={a.id} className={`cd-item cd-item--${tones[i]}`}>
-                <span className="cd-item__dot" aria-hidden="true" />
-                <Link className="cd-item__body" to={`/applications/${a.id}`}>
-                  <span className="cd-item__title">Заявка №{a.number}</span>
-                  <span className="cd-item__meta">
-                    {formatDateTime(a.submitted_at)} ·{" "}
-                    {a.external_id.startsWith("manual-") ? "заведена вручную" : `CRM ${a.external_id}`}
-                  </span>
-                  <span className="cd-item__status">
-                    <Badge value={a.status} label={applicationStatusLabel(a.status)} />
-                  </span>
-                  <span className="cl-card__chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <h2 className="cl-section">Заявки</h2>
+      {apps.length === 0 ? (
+        <p className="muted">Заявок нет.</p>
+      ) : (
+        <div className="crm-card">
+          <table className="table table--list table--crm">
+            <thead>
+              <tr>
+                <th>Заявка</th>
+                <th>Подана</th>
+                <th>Откуда</th>
+                <th>Итог</th>
+              </tr>
+            </thead>
+            <tbody>
+              {apps.map((a, i) => (
+                <tr key={a.id} className={`crm-row crm-row--${tones[i]}`} onClick={(e) => openRow(e, a.id)}>
+                  <td className="cell-client">
+                    <Link to={`/applications/${a.id}`}>№{a.number}</Link>
+                  </td>
+                  <td>{formatDateTime(a.submitted_at)}</td>
+                  <td className="muted">{a.external_id.startsWith("manual-") ? "заведена вручную" : `CRM ${a.external_id}`}</td>
+                  <td className="cell-status">
+                    <span className={`status-pill status-pill--${tones[i]}`}>{applicationStatusLabel(a.status)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

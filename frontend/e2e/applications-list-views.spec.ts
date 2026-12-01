@@ -1,6 +1,6 @@
 // Быстрые фильтры списка (решение владельца 23.11.2026): «Новые» (итога ещё
 // нет) — по умолчанию, «Серая зона», «Все». Счётчики на чипах видны. Строка
-// кликабельна целиком; «← Назад» из заявки — туда, откуда пришли.
+// кликабельна целиком; «Назад» из заявки — туда, откуда пришли.
 import { test, expect } from "@playwright/test";
 import { loadSeed } from "./fixtures";
 import { login } from "./login";
@@ -42,7 +42,7 @@ test("клик по строке открывает заявку", async ({ page
   await expect(page).toHaveURL(/\/applications\/[0-9a-f-]{36}$/);
 });
 
-test("«← Назад» из заявки возвращает к клиенту, откуда пришли", async ({ page }) => {
+test("«Назад» из заявки возвращает к клиенту, откуда пришли", async ({ page }) => {
   const seed = loadSeed();
   await login(page, seed.admin.email, seed.admin.password);
   const clientUrl = `/clients/${seed.frozen_match.client_id}`;
@@ -50,11 +50,11 @@ test("«← Назад» из заявки возвращает к клиент�
 
   await page.locator(`a[href="/applications/${seed.frozen_match.application_id}"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`/applications/${seed.frozen_match.application_id}$`));
-  await page.getByRole("button", { name: "← Назад" }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${clientUrl}$`));
 });
 
-test("«← Назад» из заявки возвращает в ту же вкладку и на ту же страницу", async ({ page }) => {
+test("«Назад» из заявки возвращает в ту же вкладку и на ту же страницу", async ({ page }) => {
   const seed = loadSeed();
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/applications");
@@ -63,7 +63,7 @@ test("«← Назад» из заявки возвращает в ту же в�
   await expect(page).toHaveURL(/view=gray/);
   await page.locator("tbody tr").first().locator("td.num").first().click();
   await expect(page).toHaveURL(/\/applications\/[0-9a-f-]{36}$/);
-  await page.getByRole("button", { name: "← Назад" }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Серая зона · \d+/ })).toHaveAttribute("aria-pressed", "true");
 
   // Страница тоже сохраняется.
@@ -71,7 +71,7 @@ test("«← Назад» из заявки возвращает в ту же в�
   await page.getByRole("button", { name: /вперёд/ }).click();
   await expect(page).toHaveURL(/view=all.*page=2|page=2.*view=all/);
   await page.locator("tbody tr").first().locator("td.num").first().click();
-  await page.getByRole("button", { name: "← Назад" }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
   await expect(page.getByText(/Страница 2 из/)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Все · \d+/ })).toHaveAttribute("aria-pressed", "true");
 });

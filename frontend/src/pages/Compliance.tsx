@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import { ErrorState, LoadingState, SearchInput, Segmented, Spinner, Toolbar, matches } from "../components/ui";
-import { formatDateTime, initialsOf } from "../lib/format";
+import { EmptyState, ErrorState, LoadingState, PageHeader, SearchInput, Segmented, Spinner, matches } from "../components/ui";
+import { formatDateTime } from "../lib/format";
 import { complianceVerdictLabel } from "../lib/labels";
 
 // T23 (решение владельца): бывший «Комплаенс» — «Проверка по перечням».
 // Слово «комплаенс» людям непонятно; разбирают совпадения admin и operator.
+// Редизайн 01.12.2026: строки в одной карточке, как список заявок, — без
+// аватаров, теней и пустых иконок.
 const PAGE = 20;
 
 export function CompliancePage() {
@@ -94,20 +96,10 @@ export function CompliancePage() {
   const visible = items.slice(0, shown);
 
   return (
-    <section className="pg">
-      <header className="pg-head">
-        <h1>Росфинмониторинг — совпадения с перечнем</h1>
-      </header>
+    <section>
+      <PageHeader title="Росфинмониторинг" />
 
-      <Toolbar>
-        <SearchInput
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setShown(PAGE);
-          }}
-          placeholder="Номер заявки или ФИО"
-        />
+      <div className="list-bar">
         <Segmented
           label="Заморозка"
           value={freezeFilter}
@@ -121,52 +113,43 @@ export function CompliancePage() {
             { value: "", label: "Все", count: all.length },
           ]}
         />
-      </Toolbar>
+        <div className="list-bar__search">
+          <SearchInput
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setShown(PAGE);
+            }}
+            placeholder="Номер заявки или ФИО"
+          />
+        </div>
+      </div>
+
       {query.isLoading && <LoadingState />}
       {query.isError && <ErrorState message="Не удалось загрузить совпадения." onRetry={() => void query.refetch()} />}
       {query.data && items.length === 0 && (
-        <div className="pg-empty">
-          <span className="pg-empty__icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" />
-              <path d="M9 12l2 2 4-4" />
-            </svg>
-          </span>
-          <div className="pg-empty__title">
-            {freezeFilter === "frozen" ? "Разбирать нечего — заморозок нет" : "Совпадений нет"}
-          </div>
-          <div className="pg-empty__hint">Новые совпадения появятся здесь автоматически после проверки заявки.</div>
-        </div>
+        <EmptyState
+          title={freezeFilter === "frozen" ? "Заморозок нет" : "Совпадений нет"}
+          hint="Совпадения с перечнем появляются здесь после проверки заявки."
+        />
       )}
       {visible.length > 0 && (
-        <div className="wl-list">
+        <div className="crm-card rf-list">
           {visible.map((m) => (
-            <article key={m.decision_id} className={m.freeze_active ? "wl-card wl-card--frozen" : "wl-card"}>
-              <div className="wl-card__main">
-                <span className="pg-avatar" aria-hidden="true">
-                  {initialsOf(m.client_name)}
-                </span>
-                <div className="wl-card__who">
-                  <div className="wl-card__name">{m.client_name ?? "—"}</div>
-                  <div className="pg-meta">
+            <article key={m.decision_id} className={m.freeze_active ? "rf-row rf-row--frozen" : "rf-row"}>
+              <div className="rf-row__main">
+                <div className="rf-row__who">
+                  <div className="rf-row__name">{m.client_name ?? "—"}</div>
+                  <div className="rf-row__meta">
                     <Link to={`/applications/${m.application_id}`}>Заявка {m.external_id}</Link>
                     <span>{formatDateTime(m.decided_at)}</span>
                     <span>разбор: {complianceVerdictLabel(m.latest_review_verdict)}</span>
                   </div>
                 </div>
-                <span className={m.freeze_active ? "wl-state wl-state--frozen" : "wl-state"}>
+                <span className={`status-pill status-pill--${m.freeze_active ? "reject" : "progress"}`}>
                   {m.freeze_active ? "заморожено" : "снято"}
                 </span>
-                <div className="wl-card__actions">
+                <div className="rf-row__actions">
                   <button
                     className={
                       m.latest_review_verdict === "false_positive" ? "btn btn-small btn--chosen" : "btn btn-small"
@@ -202,7 +185,7 @@ export function CompliancePage() {
                     Он
                   </button>
                   {m.freeze_active && m.client_id && (
-                    <button className="btn btn-small btn-primary" onClick={() => setOpenReasonFor(m.decision_id)}>
+                    <button className="btn btn-small" onClick={() => setOpenReasonFor(m.decision_id)}>
                       Снять заморозку
                     </button>
                   )}
@@ -210,7 +193,7 @@ export function CompliancePage() {
               </div>
 
               {openReasonFor === m.decision_id && m.client_id && (
-                <div className="wl-card__lift">
+                <div className="rf-row__extra">
                   <label className="field">
                     Причина снятия (обязательна)
                     <input value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -229,12 +212,12 @@ export function CompliancePage() {
                 </div>
               )}
               {reviewError?.decisionId === m.decision_id && (
-                <div className="wl-card__lift" role="alert">
+                <div className="rf-row__extra" role="alert">
                   <ErrorState message={`Не сохранилось: ${reviewError.message}.`} />
                 </div>
               )}
               {openReasonFor === m.decision_id && reasonError && (
-                <div className="wl-card__lift">
+                <div className="rf-row__extra">
                   <ErrorState message={reasonError} />
                 </div>
               )}

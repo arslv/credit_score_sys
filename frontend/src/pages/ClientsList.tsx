@@ -1,23 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import { ErrorState, LoadingState, Pagination, SearchInput, Toolbar, useDebounced } from "../components/ui";
-import { initialsOf } from "../lib/format";
+import { EmptyState, ErrorState, LoadingState, PageHeader, Pagination, SearchInput, useDebounced } from "../components/ui";
+import { formatDate, formatShortDateTime, plural } from "../lib/format";
+import { applicationStatusLabel, applicationTone } from "../lib/labels";
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 
-function applicationsWord(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return "заявка";
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "заявки";
-  return "заявок";
-}
-
-// Портфель → Клиенты (вид от 16.11.2026): карточки клиентов сеткой — аватар,
-// ФИО, сколько заявок; повторный клиент (2+ заявки) отмечен.
+// Портфель → Клиенты (редизайн 01.12.2026): таблица в стиле списка заявок —
+// ФИО, дата рождения, телефон, сколько заявок, когда последняя и её итог.
+// Строка целиком ведёт в карточку клиента.
 export function ClientsListPage() {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   // Поиск (решение владельца 16.11.2026): ФИО, телефон, ИНН, номер паспорта.
   const [search, setSearch] = useState("");
@@ -34,68 +29,92 @@ export function ClientsListPage() {
     },
   });
 
-  return (
-    <section className="pg">
-      <header className="pg-head">
-        <div>
-          <h1>Клиенты</h1>
-          <p className="pg-head__sub">Один клиент — один человек по паспорту: все его заявки собраны вместе.</p>
-        </div>
-        {query.data && (
-          <div className="pg-stats">
-            <div className="pg-stat">
-              <span className="pg-stat__value">{query.data.total}</span>
-              <span className="pg-stat__label">клиентов</span>
-            </div>
-          </div>
-        )}
-      </header>
+  function openRow(e: React.MouseEvent, id: string) {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    if (window.getSelection()?.toString()) return;
+    const url = `/clients/${id}`;
+    if (e.ctrlKey || e.metaKey) window.open(url, "_blank");
+    else navigate(url);
+  }
 
-      <Toolbar>
-        <SearchInput
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-          placeholder="ФИО, телефон, ИНН или паспорт"
-          label="Поиск клиентов"
-        />
-      </Toolbar>
+  const total = query.data?.total;
+
+  return (
+    <section>
+      <PageHeader
+        title="Клиенты"
+        actions={
+          total != null ? (
+            <span className="page-count">
+              {total} {plural(total, "клиент", "клиента", "клиентов")}
+            </span>
+          ) : undefined
+        }
+      />
+
+      <div className="list-bar list-bar--start">
+        <div className="list-bar__search">
+          <SearchInput
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            placeholder="ФИО, телефон, ИНН или паспорт"
+            label="Поиск клиентов"
+          />
+        </div>
+      </div>
 
       {query.isLoading && <LoadingState />}
       {query.isError && <ErrorState message="Не удалось загрузить список клиентов." onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <div className="pg-empty">
-          <div className="pg-empty__title">{q ? "Никого не нашли" : "Клиентов пока нет"}</div>
-          <div className="pg-empty__hint">
-            {q ? "Проверьте написание или ищите по телефону." : "Клиент появляется после проверки паспорта по первой заявке."}
-          </div>
-        </div>
+        <EmptyState
+          title={q ? "Никого не нашли" : "Клиентов пока нет"}
+          hint={q ? "Проверьте написание или ищите по телефону." : "Клиент появляется после проверки паспорта по первой заявке."}
+        />
       )}
 
       {query.data && query.data.items.length > 0 && (
-        <ul className="cl-grid">
-          {query.data.items.map((item) => (
-            <li key={item.id}>
-              <Link className="cl-card" to={`/clients/${item.id}`}>
-                <span className="pg-avatar" aria-hidden="true">
-                  {initialsOf(item.name)}
-                </span>
-                <span className="cl-card__text">
-                  <span className="cl-card__name" title={item.name}>{item.name}</span>
-                  <span className="cl-card__meta">
-                    {item.applications_count} {applicationsWord(item.applications_count)}
-                    {item.applications_count > 1 && <span className="cl-card__tag">повторный</span>}
-                  </span>
-                </span>
-                <span className="cl-card__chevron" aria-hidden="true">
-                  ›
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="crm-card">
+          <table className="table table--list table--crm">
+            <thead>
+              <tr>
+                <th>Клиент</th>
+                <th>Дата рождения</th>
+                <th>Телефон</th>
+                <th className="num">Заявок</th>
+                <th>Последняя заявка</th>
+                <th>Итог</th>
+              </tr>
+            </thead>
+            <tbody>
+              {query.data.items.map((item) => {
+                const tone = item.last_status ? applicationTone(item.last_status) : "progress";
+                return (
+                  <tr key={item.id} className={`crm-row crm-row--${tone}`} onClick={(e) => openRow(e, item.id)}>
+                    <td className="cell-ellipsis cell-client cl-name">
+                      <Link to={`/clients/${item.id}`} title={item.name}>
+                        {item.name}
+                      </Link>
+                    </td>
+                    <td className="muted">{item.birth_date ? formatDate(item.birth_date) : "—"}</td>
+                    <td className="cl-phone">{item.phone ?? "—"}</td>
+                    <td className="num">{item.applications_count}</td>
+                    <td className="muted">{item.last_submitted_at ? formatShortDateTime(item.last_submitted_at) : "—"}</td>
+                    <td className="cell-status">
+                      {item.last_status ? (
+                        <span className={`status-pill status-pill--${tone}`}>{applicationStatusLabel(item.last_status)}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {query.data && <Pagination page={page} pageSize={PAGE_SIZE} total={query.data.total} onPage={setPage} />}

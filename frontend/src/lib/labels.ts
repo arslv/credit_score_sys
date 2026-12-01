@@ -191,6 +191,15 @@ export function contractStatusTone(status: string): "info" | "success" | "danger
   return CONTRACT_STATUS_TONES[status] ?? "neutral";
 }
 
+/** Тон итога заявки — как пилюля статуса в списке заявок (цвета — index.css). */
+export type ApplicationTone = "approve" | "reject" | "gray" | "progress";
+export function applicationTone(status: string): ApplicationTone {
+  if (status === "approved" || status === "contracted") return "approve";
+  if (status === "rejected_a" || status === "rejected_b" || status === "expired") return "reject";
+  if (status === "gray_zone") return "gray";
+  return "progress";
+}
+
 export function applicationStatusLabel(status: string): string {
   return APPLICATION_STATUS_LABELS[status] ?? status;
 }

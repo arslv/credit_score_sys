@@ -105,7 +105,17 @@ export interface paths {
         get: operations["get_application_api_applications__application_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Application
+         * @description Удалить заявку целиком (решение владельца 26.11.2026: кнопка в админке
+         *     — раньше только консольная команда app/cli/delete_application.py, та же
+         *     логика). Осознанное исключение из правила 1 CLAUDE.md: удаляются заявка и
+         *     всё, что на неё ссылается (проверки, решения, история…); клиент и фото в
+         *     хранилище остаются. Только администратор, с подтверждением номером
+         *     заявки. Факт удаления — в журнал аудита (номер и номер в CRM, без
+         *     персданных); запись аудита остаётся.
+         */
+        delete: operations["delete_application_api_applications__application_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1456,6 +1466,14 @@ export interface components {
             name: string;
             /** Applications Count */
             applications_count: number;
+            /** Phone */
+            phone?: string | null;
+            /** Birth Date */
+            birth_date?: string | null;
+            /** Last Status */
+            last_status?: string | null;
+            /** Last Submitted At */
+            last_submitted_at?: string | null;
         };
         /** ClientRatingItemOut */
         ClientRatingItemOut: {
@@ -2705,6 +2723,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApplicationDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_application_api_applications__application_id__delete: {
+        parameters: {
+            query: {
+                /** @description номер заявки — подтверждение, что удаляют именно её */
+                confirm_number: number;
+            };
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

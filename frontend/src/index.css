@@ -7979,3 +7979,284 @@ mark {
     display: contents;
   }
 }
+
+/* ── Редизайн 01.12.2026: Клиенты, карточка клиента, Росфинмониторинг,
+   Аналитика и «Назад» — спокойно, как список заявок: таблицы и строки в
+   одной карточке, без аватаров, градиентов, теней и плашек-цифр. */
+
+.back-link {
+  margin: 0 0 var(--space-3);
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.back-btn:hover {
+  background: var(--color-subtle);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.back-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.page-count {
+  align-self: center;
+  font-size: var(--font-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-bar--start {
+  justify-content: flex-start;
+}
+
+.list-bar .segmented {
+  margin: 0;
+}
+
+.text-ok {
+  color: var(--status-ok);
+}
+
+/* Клиенты */
+.table--crm .cl-name {
+  max-width: 340px;
+}
+
+.cl-phone {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.cl-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0 0;
+  font-size: var(--font-sm);
+  color: var(--color-text-muted);
+}
+
+.cl-head__meta span:not(:last-child)::after {
+  content: "·";
+  margin: 0 8px;
+  color: var(--color-border-strong);
+}
+
+.cl-stats {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.cl-stats > div {
+  padding: 0 var(--space-5);
+  border-left: var(--line);
+}
+
+.cl-stats > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.cl-stats dt {
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.cl-stats dd {
+  margin: 2px 0 0;
+  font-size: var(--font-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-section {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+
+/* Росфинмониторинг: строки в одной карточке. */
+.rf-list {
+  max-height: none;
+}
+
+.rf-row + .rf-row {
+  border-top: var(--line);
+}
+
+.rf-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: 10px 14px 10px 16px;
+}
+
+.rf-row--frozen .rf-row__main {
+  box-shadow: inset 3px 0 0 var(--status-bad);
+}
+
+.rf-row__who {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.rf-row__name {
+  font-weight: 600;
+}
+
+.rf-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.rf-row__meta > *:not(:last-child)::after {
+  content: "·";
+  margin: 0 6px;
+  color: var(--color-border-strong);
+}
+
+.rf-row .status-pill {
+  font-size: var(--font-xs);
+}
+
+.rf-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rf-row__extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: 10px 14px 12px 16px;
+  border-top: var(--line);
+}
+
+.rf-row__extra .field {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+/* Аналитика: цифры одной полосой, графики — плоские карточки. */
+.dashboard .dash-period {
+  margin-bottom: var(--space-4);
+}
+
+.dash-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--space-3);
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.dash-strip .dash-kpi,
+.dashboard .dash-strip .dash-kpi {
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dash-strip .dash-kpi + .dash-kpi {
+  border-left: var(--line);
+}
+
+.dashboard .dash-kpi__label {
+  font-size: var(--font-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-text-muted);
+}
+
+.dashboard .dash-kpi__value {
+  margin-top: 4px;
+  font-size: 26px;
+  font-weight: 650;
+}
+
+.dashboard .dash-kpi__hint {
+  font-size: var(--font-xs);
+}
+
+.dashboard .dash-panel {
+  padding: 16px 18px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.dash-panel__head {
+  margin-bottom: var(--space-4);
+}
+
+.dashboard .dash-panel__title {
+  margin: 0;
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+
+.dash-panel__note {
+  margin: 2px 0 0;
+  font-size: var(--font-sm);
+  color: var(--color-text-muted);
+}
+
+.dashboard .dash-more > summary {
+  color: var(--color-text-muted);
+}
+
+.dashboard .dash-more > summary:hover {
+  color: var(--color-text);
+}
+
+@media (max-width: 900px) {
+  .dash-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-strip .dash-kpi + .dash-kpi {
+    border-top: var(--line);
+    border-left: 0;
+  }
+
+  .cl-stats > div {
+    padding: 0 var(--space-3);
+  }
+}

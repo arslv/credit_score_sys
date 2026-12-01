@@ -9,7 +9,7 @@ test("проверка по перечням: снятие заморозки т
   await login(page, seed.operator.email, seed.operator.password);
 
   await page.getByRole("link", { name: "Росфинмониторинг", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /Росфинмониторинг — совпадения/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Росфинмониторинг", exact: true })).toBeVisible();
   // Подсказки «Как разобрать совпадение» больше нет (решение владельца 16.11.2026).
   await expect(page.getByText("Как разобрать совпадение")).toHaveCount(0);
   // Дев-БД накапливает совпадения от прошлых прогонов (список — по всей

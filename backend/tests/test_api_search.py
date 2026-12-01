@@ -62,6 +62,18 @@ async def test_applications_search_by_name_number_and_external_id(
     assert str(application_id) in await found(external_id)
     assert str(application_id) not in await found(other_external_id)
 
+    # Строка списка клиентов (редизайн 01.12.2026): телефон, д.р. и последняя заявка.
+    async with session_factory() as session:
+        status = (await session.get(Application, application_id)).status
+    response = await admin_client.get("/api/clients", params={"q": marker})
+    assert response.status_code == 200, response.text
+    [item] = response.json()["items"]
+    assert item["applications_count"] == 1
+    assert item["phone"] == "+79995550011"
+    assert item["birth_date"] == "1990-01-01"
+    assert item["last_status"] == status
+    assert item["last_submitted_at"] is not None
+
 
 async def test_clients_search(admin_client, session_factory):
     client_id, marker = await _unique_client(session_factory)

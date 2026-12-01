@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
+import { BackLink } from "../components/ui";
 import { formatAmount } from "../lib/format";
 import { employmentLabel } from "../lib/labels";
 
@@ -379,9 +380,7 @@ export function NewApplicationPage() {
 
   return (
     <form className="na" onSubmit={submit}>
-      <p className="back-link">
-        <Link to={editId ? `/applications/${editId}` : "/applications"}>{editId ? "← К заявке" : "← Заявки"}</Link>
-      </p>
+      <BackLink to={editId ? `/applications/${editId}` : "/applications"} label={editId ? "К заявке" : "Заявки"} />
       <header className="na-header">
         <h1>{editId ? "Изменить анкету" : "Новая заявка"}</h1>
         <p className="na-header__lead">

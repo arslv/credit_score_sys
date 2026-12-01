@@ -15,7 +15,7 @@ import { DeleteApplicationButton } from "../components/DeleteApplication";
 import { FsspPanel } from "../components/FsspPanel";
 import { SnapshotHistory } from "../components/SnapshotHistory";
 import { SourceBadge } from "../components/SourceBadge";
-import { ErrorState, LoadingState, RecheckButton } from "../components/ui";
+import { BackLink, ErrorState, LoadingState, RecheckButton } from "../components/ui";
 import { ageYears, clientRows, dealRows, latestStageBPayload, ocrValue } from "../lib/card";
 import { explainDecision } from "../lib/explain";
 import { formatAmount, formatDate, formatDateTime } from "../lib/format";
@@ -349,7 +349,7 @@ export function ApplicationDetailPage() {
   // документы и история — свёрнутыми разделами в самом низу.
   return (
     <div className={headerOutcome === "manual_review" ? "ac2 ac2--gray" : "ac2"}>
-      <BackLink />
+      <BackToList />
 
       <section className={`ah ${verdictTone(headerOutcome)}`} aria-label="Главное по заявке">
         {/* Шапка (16.11.2026): кто клиент и кнопки — сверху; товар, сумма,
@@ -720,21 +720,9 @@ function KeyValue({ rows }: { rows: { label: string; value: string }[] }) {
 
 /** «Назад» — туда, откуда пришли (клиент в портфеле, список, перечни…);
  *  открыли по прямой ссылке — в список заявок. */
-function BackLink() {
+function BackToList() {
   const navigate = useNavigate();
   const location = useLocation();
-  if (location.key === "default") {
-    return (
-      <p className="back-link">
-        <Link to="/applications">← Заявки</Link>
-      </p>
-    );
-  }
-  return (
-    <p className="back-link">
-      <button type="button" className="btn-link" onClick={() => navigate(-1)}>
-        ← Назад
-      </button>
-    </p>
-  );
+  if (location.key === "default") return <BackLink to="/applications" label="Заявки" />;
+  return <BackLink onClick={() => navigate(-1)} />;
 }

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { Badge, type BadgeTone } from "../components/Badge";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui";
+import { BackLink, EmptyState, ErrorState, LoadingState } from "../components/ui";
 import { contractStatusLabel, contractStatusTone } from "../lib/labels";
 import { formatAmount, formatDate } from "../lib/format";
 
@@ -56,9 +56,7 @@ export function ContractDetailPage() {
 
   return (
     <section className="ctr">
-      <p className="back-link">
-        <Link to="/contracts">← Договоры</Link>
-      </p>
+      <BackLink to="/contracts" label="Договоры" />
 
       <div className="ctr-head">
         <div className="ctr-head__main">

@@ -3,7 +3,8 @@
 // экран собирал их сам (h1 + muted-абзац, «Загрузка…» разным текстом и
 // местом) — отсюда разнобой. Все размеры — токенами index.css.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { ChevronLeft, Search, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { highlightRanges } from "../lib/search";
 
 export function PageHeader({
@@ -23,6 +24,32 @@ export function PageHeader({
       </div>
       {actions && <div className="page-header__actions">{actions}</div>}
     </header>
+  );
+}
+
+/**
+ * «Назад» — одна кнопка на все экраны (редизайн 01.12.2026): стрелка и
+ * куда вернёмся. to — ссылка на раздел; onClick — шаг назад по истории.
+ */
+export function BackLink({ to, label = "Назад", onClick }: { to?: string; label?: string; onClick?: () => void }) {
+  const content = (
+    <>
+      <ChevronLeft size={16} strokeWidth={2.2} aria-hidden="true" />
+      <span>{label}</span>
+    </>
+  );
+  return (
+    <nav className="back-link">
+      {to ? (
+        <Link className="back-btn" to={to}>
+          {content}
+        </Link>
+      ) : (
+        <button type="button" className="back-btn" onClick={onClick}>
+          {content}
+        </button>
+      )}
+    </nav>
   );
 }
 

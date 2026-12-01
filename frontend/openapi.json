@@ -287,7 +287,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(action|gray|today|all)$",
+              "pattern": "^(action|new|gray|today|all)$",
               "default": "all",
               "title": "View"
             }
@@ -386,6 +386,52 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Delete Application",
+        "description": "Удалить заявку целиком (решение владельца 26.11.2026: кнопка в админке\n— раньше только консольная команда app/cli/delete_application.py, та же\nлогика). Осознанное исключение из правила 1 CLAUDE.md: удаляются заявка и\nвсё, что на неё ссылается (проверки, решения, история…); клиент и фото в\nхранилище остаются. Только администратор, с подтверждением номером\nзаявки. Факт удаления — в журнал аудита (номер и номер в CRM, без\nперсданных); запись аудита остаётся.",
+        "operationId": "delete_application_api_applications__application_id__delete",
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          },
+          {
+            "name": "confirm_number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "номер заявки — подтверждение, что удаляют именно её",
+              "title": "Confirm Number"
+            },
+            "description": "номер заявки — подтверждение, что удаляют именно её"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -4300,6 +4346,52 @@
           "applications_count": {
             "type": "integer",
             "title": "Applications Count"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "last_submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Submitted At"
           }
         },
         "type": "object",

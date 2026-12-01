@@ -27,6 +27,12 @@ class ClientListItem(BaseModel):
     id: UUID
     name: str
     applications_count: int
+    # Для строки списка (редизайн 01.12.2026): телефон, дата рождения и
+    # последняя заявка — чтобы не открывать каждого клиента.
+    phone: str | None = None
+    birth_date: date | None = None
+    last_status: str | None = None
+    last_submitted_at: datetime | None = None
 
 
 class ClientApplicationItem(BaseModel):
@@ -81,11 +87,21 @@ async def list_clients(
 
     items = []
     for client in clients:
-        count = len(
-            (await session.execute(select(Application.id).where(Application.client_id == client.id)))
-            .scalars().all()
-        )
-        items.append(ClientListItem(id=client.id, name=_name(client, full_pii), applications_count=count))
+        apps = (
+            await session.execute(
+                select(Application.status, Application.submitted_at)
+                .where(Application.client_id == client.id)
+                .order_by(Application.submitted_at.desc())
+            )
+        ).all()
+        last = apps[0] if apps else None
+        items.append(ClientListItem(
+            id=client.id, name=_name(client, full_pii), applications_count=len(apps),
+            phone=client.phone if full_pii else None,
+            birth_date=client.birth_date if full_pii else None,
+            last_status=last.status if last else None,
+            last_submitted_at=last.submitted_at if last else None,
+        ))
 
     return Page(items=items, total=total, page=params.page, page_size=params.page_size)
 
