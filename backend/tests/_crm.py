@@ -25,7 +25,7 @@ def crm_headers() -> dict[str, str]:
 
 def new_order_body(
     external_id: str, *, last_name: str = "Тестов", first_name: str = "Клиент",
-    middle_name: str | None = "Клиентович", phone: str = "+70000000000", photos: list[str] | None = None,
+    middle_name: str | None = "Клиентович", phone: str | None = "+70000000000", photos: list[str] | None = None,
 ) -> dict[str, Any]:
     return {
         "orderId": int(external_id),

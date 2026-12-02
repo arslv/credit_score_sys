@@ -59,22 +59,63 @@ async def test_scoring_for_unknown_order_creates_application(session_factory, ac
     delay.assert_called_once_with(str(application.id))
 
 
-async def test_scoring_for_unknown_order_without_passport_creates_nothing(session_factory, active_ruleset):
+async def test_scoring_for_unknown_order_without_passport_waits_for_it(session_factory, active_ruleset):
+    """CRM блок applicant не шлёт (логи CRM 01.12.2026: на это был 422 и
+    заявка терялась) — заявку создаём, сделку сохраняем, проверку не
+    запускаем: паспорт впишет сотрудник в админке."""
     external_id = new_order_id()
     body = scoring_body_from_internal(external_id, _DEFAULT_STAGE_B_PAYLOAD, applicant=None)
 
-    with patch("app.tasks.stage_a.process_crm_data_task.delay") as delay:
+    with patch("app.tasks.stage_a.process_crm_data_task.delay") as delay_a,             patch("app.tasks.stage_b.process_single_application_task.delay") as delay_b:
         response = await _post(body)
-    assert response.status_code == 422, response.text
-    delay.assert_not_called()
+    assert response.status_code == 200, response.text
+    delay_a.assert_not_called()
+    delay_b.assert_not_called()
 
     async with session_factory() as session:
-        count = (
+        application = (
+            await session.execute(select(Application).where(Application.external_id == external_id))
+        ).scalar_one()
+        assert application.status == "awaiting_data"
+        assert application.goods_price > 0 and application.term_months > 0
+        stages = (
+            await session.execute(select(ExternalSnapshot.stage).where(ExternalSnapshot.application_id == application.id))
+        ).scalars().all()
+        assert sorted(stages) == ["A", "B"]
+        assert (
+            await session.execute(select(func.count()).select_from(OcrResult).where(OcrResult.application_id == application.id))
+        ).scalar_one() == 0
+
+    # Повтор того же тела — не дубль.
+    response = await _post(body)
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        assert (
             await session.execute(
                 select(func.count()).select_from(Application).where(Application.external_id == external_id)
             )
+        ).scalar_one() == 1
+
+
+async def test_new_order_with_null_phone_accepted(session_factory, active_ruleset):
+    """CRM присылает phone: null (логи CRM 01.12.2026: на это был 422)."""
+    from app.main import app as fastapi_app
+    from tests._crm import NEW_ORDER_PATH, new_order_body
+    from tests.test_ocr_toggle import _disable_ocr
+
+    await _disable_ocr(session_factory)
+    external_id = new_order_id()
+    async with AsyncClient(transport=ASGITransport(app=fastapi_app), base_url="https://test") as client:
+        response = await client.post(
+            NEW_ORDER_PATH, json=new_order_body(external_id, phone=None, photos=[]), headers=crm_headers(),
+        )
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        application = (
+            await session.execute(select(Application).where(Application.external_id == external_id))
         ).scalar_one()
-        assert count == 0
+        assert application.status == "awaiting_data"
+        assert application.profile["phone"] is None
 
 
 async def test_new_order_without_photos_accepted_when_ocr_disabled(session_factory, active_ruleset):

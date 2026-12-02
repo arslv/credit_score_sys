@@ -96,7 +96,10 @@ class NewOrderIn(BaseModel):
     lastName: str
     firstName: str
     fatherName: str | None = None
-    phone: str
+    # CRM присылает phone: null, когда телефона в заявке нет (логи CRM,
+    # 01.12.2026: 422 на каждый /new-order). Без телефона заявку принимаем —
+    # клиент просто не привяжется, пока телефон не впишут в анкету.
+    phone: str | None = None
     # Первое — разворот, второе — прописка; base64 (можно с префиксом
     # data:image/...;base64,) или https-ссылка. Остальные (если пришлют) не
     # используем — селфи не принимаем (ваше явное указание).
@@ -480,7 +483,7 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
         # например, CRM слала его на старый адрес): создаём заявку прямо из
         # /scoring (решение владельца 20.11.2026). Фото нет — паспорт берём из
         # блока applicant, заявка ждёт паспортные данные (awaiting_data) и
-        # ниже идёт обычным путём. Без паспорта — 422 до любой записи.
+        # ниже идёт обычным путём (без паспорта — ждёт его в админке).
         application = _application_from_scoring(external_id, payload)
         session.add(application)
         await session.flush()
@@ -497,19 +500,24 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
             )
         )
 
-    # Заявка ждёт паспортные данные от CRM (распознавание было выключено):
-    # без них стадию А провести не из чего — 422 до любой записи.
+    # Заявка ждёт паспортные данные (распознавание выключено). Пришли в
+    # applicant — сразу проверка. Не пришли (CRM блок applicant не шлёт —
+    # логи CRM, 01.12.2026: 422 на каждый /scoring) — условия сделки всё равно
+    # сохраняем, заявка остаётся в awaiting_data, паспорт вписывает наш
+    # сотрудник в админке («Изменить анкету»), и проверка идёт оттуда.
     crm_passport = None
+    waiting_for_passport = False
     if application.status == "awaiting_data":
         values = _applicant_values(payload.applicant, application.profile or {})
         fields, missing = fields_from_crm(values)
         if missing:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="распознавание паспорта выключено — пришлите паспортные данные заявителя в applicant; "
-                f"нет или неверный формат: {', '.join(missing)}",
+            waiting_for_passport = True
+            logger.info(
+                "partner_scoring_without_passport", external_id=external_id,
+                application_id=str(application.id), missing=missing,
             )
-        crm_passport = (values, fields)
+        else:
+            crm_passport = (values, fields)
 
     application.goods_name = payload.goodsName or payload.productCategory or application.goods_name
     if payload.price is not None:
@@ -567,7 +575,8 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
         from app.tasks.stage_a import process_crm_data_task
 
         process_crm_data_task.delay(str(application_id))
-    else:
+    elif not waiting_for_passport:
+        # (Ждёт паспорт — проверку запустит сохранение анкеты в админке.)
         from app.tasks.stage_b import process_single_application_task
 
         process_single_application_task.delay(str(application_id))

@@ -154,35 +154,42 @@ async def test_queued_application_is_not_recognized_after_ocr_disabled(
 # --- /review с паспортными данными -----------------------------------------
 
 
-async def test_review_without_passport_data_is_rejected_while_awaiting(
+async def test_review_without_passport_data_keeps_waiting(
     partner_admin, partner_client, storage, session_factory, active_ruleset
 ):
+    """Паспорта нет или он неполный — /scoring принимаем (CRM блок applicant
+    не шлёт, 01.12.2026), сделку сохраняем, заявка ждёт паспорт в админке."""
+    from unittest.mock import patch
+
     await _disable_ocr(session_factory)
     external_id, application_id = await _ingest(partner_admin, partner_client, storage, session_factory)
 
-    response = await _post_review(external_id, applicant=None)
-    assert response.status_code == 422
-    assert "passport_series" in response.json()["detail"]
-
     bad_series = {**_applicant(), "passport_series": "12"}
-    response = await _post_review(external_id, applicant=bad_series)
-    assert response.status_code == 422
-    assert "passport_series" in response.json()["detail"]
+    with patch("app.tasks.stage_a.process_crm_data_task.delay") as delay_a,             patch("app.tasks.stage_b.process_single_application_task.delay") as delay_b:
+        response = await _post_review(external_id, applicant=None)
+        assert response.status_code == 200, response.text
+        response = await _post_review(external_id, applicant=bad_series)
+        assert response.status_code == 200, response.text
+    delay_a.assert_not_called()
+    delay_b.assert_not_called()
 
     async with session_factory() as session:
-        # Ничего не записали: CRM поправит и пришлёт заново тем же или новым event_id.
-        for model, condition in (
-            (ExternalSnapshot, ExternalSnapshot.stage == "B"),
-            (PartnerInboundEvent, PartnerInboundEvent.endpoint == "review"),
-            (OcrResult, OcrResult.application_id.is_not(None)),
-        ):
-            count = (
-                await session.execute(
-                    select(func.count()).select_from(model).where(model.application_id == application_id, condition)
-                )
-            ).scalar_one()
-            assert count == 0, model.__name__
+        assert (
+            await session.execute(
+                select(func.count()).select_from(ExternalSnapshot)
+                .where(ExternalSnapshot.application_id == application_id, ExternalSnapshot.stage == "B")
+            )
+        ).scalar_one() == 2
+        assert (
+            await session.execute(select(func.count()).select_from(OcrResult).where(OcrResult.application_id == application_id))
+        ).scalar_one() == 0
         assert (await session.get(Application, application_id)).status == "awaiting_data"
+
+    # Потом паспорт всё-таки пришёл — проверка запускается как обычно.
+    with patch("app.tasks.stage_a.process_crm_data_task.delay") as delay_a:
+        response = await _post_review(external_id, applicant=_applicant())
+    assert response.status_code == 200, response.text
+    delay_a.assert_called_once_with(str(application_id))
 
 
 async def test_review_with_passport_data_runs_stage_a_then_stage_b(
