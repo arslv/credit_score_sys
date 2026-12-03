@@ -14,7 +14,7 @@ test("оператор: очередь грузится, колонки как �
   await login(page, seed.operator.email, seed.operator.password);
   await page.goto("/applications");
 
-  await expect(page.getByRole("button", { name: /^Новые · \d+/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Не решены · \d+/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Загрузка…")).toHaveCount(0, { timeout: 10_000 });
   await expect(page.getByRole("table")).toBeVisible({ timeout: 10_000 });
   const headers = await page.getByRole("columnheader").allTextContents();

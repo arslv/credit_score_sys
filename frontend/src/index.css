@@ -2197,6 +2197,34 @@ mark {
   color: var(--color-on-accent);
 }
 
+/* Вкладки заявок (03.12.2026): есть ли работа — видно по цвету счётчика. */
+.chips__item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.chips__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--color-border);
+}
+
+.chip-count--todo,
+.chip--active .chip-count--todo {
+  background: var(--status-gray-soft);
+  color: var(--status-gray);
+  box-shadow: inset 0 0 0 1px var(--status-gray-line);
+}
+
+.chip-count--clear,
+.chip--active .chip-count--clear,
+.chip-count--done,
+.chip--active .chip-count--done {
+  background: var(--status-ok-soft);
+  color: var(--status-ok);
+}
+
 .more-filters {
   margin-top: var(--space-3);
 }

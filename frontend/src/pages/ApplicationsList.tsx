@@ -11,15 +11,23 @@ import { applicationStatusLabel } from "../lib/labels";
 const PAGE_SIZE = 25;
 
 // Быстрые фильтры и их счётчики — с сервера. Решение владельца 03.12.2026:
-// «Новые» — CRM по заявке ещё не решила, «Решённые в CRM» — одобрила или
-// отказала, «Все». Вкладку «Серая зона» убрали.
+// «Не решены» — CRM по заявке ещё не решила (есть работа), «Решены» — CRM
+// одобрила или отказала (делать нечего), отдельно — «Все». Вкладку «Серая
+// зона» убрали. Счётчик «Не решены» янтарный, пока там что-то есть, и
+// зелёный, когда пусто: сразу видно, есть ли работа.
 type View = "new" | "decided" | "all";
 
 const VIEW_LABELS: Record<View, string> = {
-  new: "Новые",
-  decided: "Решённые в CRM",
+  new: "Не решены",
+  decided: "Решены",
   all: "Все",
 };
+
+function chipCountTone(view: View, count: number): string {
+  if (view === "new") return count > 0 ? " chip-count--todo" : " chip-count--clear";
+  if (view === "decided") return " chip-count--done";
+  return "";
+}
 
 // Тон пилюли статуса: одобрено — зелёный, отказ — красный, серая зона — янтарный,
 // всё «в процессе» — нейтральный серо-синий. Цвета — токены в index.css.
@@ -166,21 +174,23 @@ export function ApplicationsListPage() {
       <div className="list-bar">
         <div className="chips" role="group" aria-label="Быстрые фильтры">
           {views.map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={`chip${view === key ? " chip--active" : ""}`}
-              aria-pressed={view === key}
-              onClick={() => selectView(key)}
-            >
-              {VIEW_LABELS[key]}
-              {counts && counts[key] != null && (
-                <span className="chip-count">
-                  <span className="sr-only"> · </span>
-                  {counts[key]}
-                </span>
-              )}
-            </button>
+            <span key={key} className="chips__item">
+              {key === "all" && <span className="chips__sep" aria-hidden="true" />}
+              <button
+                type="button"
+                className={`chip${view === key ? " chip--active" : ""}`}
+                aria-pressed={view === key}
+                onClick={() => selectView(key)}
+              >
+                {VIEW_LABELS[key]}
+                {counts && counts[key] != null && (
+                  <span className={`chip-count${chipCountTone(key, counts[key] ?? 0)}`}>
+                    <span className="sr-only"> · </span>
+                    {counts[key]}
+                  </span>
+                )}
+              </button>
+            </span>
           ))}
         </div>
         <div className="list-filters" role="group" aria-label="Фильтры">
@@ -223,7 +233,7 @@ export function ApplicationsListPage() {
       {query.isError && <ErrorState message="Не удалось загрузить список заявок." onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
         <EmptyState
-          title={view === "new" ? "Новых заявок нет — всё разобрано" : "Заявок не нашлось"}
+          title={view === "new" && !q && !hasFilters ? "Всё решено — можно отдыхать" : "Заявок не нашлось"}
           action={
             view !== "all" || hasFilters ? (
               <button
