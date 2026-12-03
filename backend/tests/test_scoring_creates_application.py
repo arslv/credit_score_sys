@@ -137,3 +137,78 @@ async def test_new_order_without_photos_accepted_when_ocr_disabled(session_facto
             await session.execute(select(Application).where(Application.external_id == external_id))
         ).scalar_one()
         assert application.status == "awaiting_data"
+
+
+async def test_panel_order_scoring_in_patched_crm_shape(session_factory, active_ruleset):
+    """Тело /scoring исправленной CRM (03.12.2026): заказ из панели менеджера
+    (/new-order не было), паспорт и телефон — в applicant, как в анкете CRM
+    (дата выдачи дд.мм.гггг, серия и номер раздельно), пустые поля — null."""
+    from tests.conftest import unique_valid_passport_series
+    from tests.test_ocr_toggle import _disable_ocr
+
+    await _disable_ocr(session_factory)
+    external_id = new_order_id()
+    body = {
+        "orderId": int(external_id),
+        "productCategory": None,
+        "price": 60000,
+        "firstPayment": 6000,
+        "period": 12,
+        "clientIncome": 90000,
+        "otherCreditPayments": 0,
+        "bkiConsent": True,
+        "guarantors": [],
+        "applicant": {
+            "lastName": "Панельный", "firstName": "Тест", "fatherName": "Тестович",
+            "phone": "+70000000001", "birthDate": "1990-05-04", "birthPlace": None,
+            "passportSeries": unique_valid_passport_series(), "passportNumber": "123456",
+            "issuedDate": "31.07.2015", "issuedBy": "МВД", "divisionCode": None,
+            "registrationAddress": "г. Махачкала, ул. Тестовая, д. 1",
+        },
+    }
+
+    with patch("app.tasks.stage_a.process_crm_data_task.delay") as delay:
+        response = await _post(body)
+    assert response.status_code == 200, response.text
+
+    async with session_factory() as session:
+        application = (
+            await session.execute(select(Application).where(Application.external_id == external_id))
+        ).scalar_one()
+        assert application.profile["phone"] == "+70000000001"
+        assert application.goods_price > 0 and application.term_months == 12
+        ocr = (
+            await session.execute(select(OcrResult).where(OcrResult.application_id == application.id))
+        ).scalar_one()
+        fields = ocr.fields["fields"]
+        assert fields["issue_date"]["value"] == "2015-07-31"
+        assert fields["passport_number"]["value"] == "123456"
+    delay.assert_called_once_with(str(application.id))
+
+
+async def test_scoring_fills_missing_phone_of_waiting_application(session_factory, active_ruleset):
+    """Заявка ждёт паспорт и без телефона (/new-order пришёл с phone: null) —
+    телефон из applicant дописывается в анкету."""
+    from app.main import app as fastapi_app
+    from tests._crm import NEW_ORDER_PATH, new_order_body
+    from tests.test_ocr_toggle import _disable_ocr
+
+    await _disable_ocr(session_factory)
+    external_id = new_order_id()
+    async with AsyncClient(transport=ASGITransport(app=fastapi_app), base_url="https://test") as client:
+        response = await client.post(
+            NEW_ORDER_PATH, json=new_order_body(external_id, phone=None, photos=[]), headers=crm_headers(),
+        )
+    assert response.status_code == 200, response.text
+
+    body = scoring_body_from_internal(external_id, _DEFAULT_STAGE_B_PAYLOAD, applicant=None)
+    body["applicant"] = {"phone": "+70000000002"}
+    with patch("app.tasks.stage_a.process_crm_data_task.delay"):
+        response = await _post(body)
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        application = (
+            await session.execute(select(Application).where(Application.external_id == external_id))
+        ).scalar_one()
+        assert application.profile["phone"] == "+70000000002"
+        assert application.status == "awaiting_data"

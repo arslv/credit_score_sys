@@ -142,6 +142,9 @@ class ApplicantPassportIn(BaseModel):
     issuedBy: str | None = None
     divisionCode: str | None = None
     registrationAddress: str | None = None
+    # Телефон клиента: у заказов, заведённых менеджером в панели CRM,
+    # /new-order не бывает — телефон приходит только здесь.
+    phone: str | None = None
 
 
 class ContactIn(BaseModel):
@@ -456,7 +459,7 @@ def _application_from_scoring(external_id: str, payload: "ScoringIn") -> Applica
         requested_amount=Decimal("0"),
         profile={
             "last_name": applicant.lastName, "first_name": applicant.firstName,
-            "middle_name": applicant.fatherName,
+            "middle_name": applicant.fatherName, "phone": applicant.phone,
         },
         consent_pd_at=now,
         submitted_at=now,
@@ -508,6 +511,8 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
     crm_passport = None
     waiting_for_passport = False
     if application.status == "awaiting_data":
+        if payload.applicant and payload.applicant.phone and not (application.profile or {}).get("phone"):
+            application.profile = {**(application.profile or {}), "phone": payload.applicant.phone}
         values = _applicant_values(payload.applicant, application.profile or {})
         fields, missing = fields_from_crm(values)
         if missing:

@@ -3,6 +3,7 @@
 конфликтом/outbox-повтором."""
 
 import hashlib
+from unittest.mock import patch
 
 import httpx
 import respx
@@ -139,12 +140,16 @@ async def test_scoring_same_body_once_changed_body_again(
     assert application.consent_bki_at is not None
 
 
-async def test_scoring_for_unknown_order_without_passport_is_422(partner_webhook_client):
-    """Неизвестный orderId больше не 404: заявка создаётся из самого /scoring
-    (решение владельца 20.11.2026, tests/test_scoring_creates_application.py) —
-    но без паспорта applicant создавать её не из чего, ответ 422."""
-    response = await partner_webhook_client.post(SCORING_PATH, json=scoring_body(new_order_id()), headers=crm_headers())
-    assert response.status_code == 422
+async def test_scoring_for_unknown_order_without_passport_is_accepted(partner_webhook_client):
+    """Неизвестный orderId: заявка создаётся из самого /scoring (решение
+    владельца 20.11.2026). Без паспорта applicant — тоже принимаем (03.12.2026:
+    CRM получала 422 и заявка терялась), заявка ждёт паспорт в админке
+    (подробно — tests/test_scoring_creates_application.py)."""
+    with patch("app.tasks.stage_a.process_crm_data_task.delay"),             patch("app.tasks.stage_b.process_single_application_task.delay"):
+        response = await partner_webhook_client.post(
+            SCORING_PATH, json=scoring_body(new_order_id()), headers=crm_headers(),
+        )
+    assert response.status_code == 200, response.text
 
 
 async def test_manual_status_change_causes_conflict_from_409_body(

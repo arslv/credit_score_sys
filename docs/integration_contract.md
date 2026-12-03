@@ -97,7 +97,7 @@
 | `goodsName` — название товара | В карточке вместо названия — категория. |
 | `contacts` — `[{"name", "phone", "relation": "parent"\|"sibling"\|"relative"\|"spouse"\|"friend"\|"colleague"\|"other"}]` | Критерий рейтинга «Контакты» — «нет данных». |
 | `guarantors[].birthDate`, `passportSeries`, `passportNumber`, `issuedDate`, `registrationAddress` | Поручителя не проверяем; одобрение «под поручителя» не получится. |
-| `applicant` — паспорт заявителя (`lastName`, `firstName`, `fatherName`, `birthDate`, `passportSeries`, `passportNumber`, `issuedDate`, `issuedBy`, `divisionCode`, `registrationAddress`) | Нужно **только если у нас выключено распознавание фото**: тогда заявка ждёт паспорт. `/scoring` без него принимается (`200`): условия сделки сохраняем, а паспорт вписывает наш сотрудник в админке — проверка начнётся после этого. Пока распознавание включено — не нужно. |
+| `applicant` — паспорт заявителя (`lastName`, `firstName`, `fatherName`, `birthDate`, `passportSeries`, `passportNumber`, `issuedDate`, `issuedBy`, `divisionCode`, `registrationAddress`, `phone`) | Нужно **только если у нас выключено распознавание фото**: тогда заявка ждёт паспорт. `/scoring` без него принимается (`200`): условия сделки сохраняем, а паспорт вписывает наш сотрудник в админке — проверка начнётся после этого. Пока распознавание включено — не нужно. |
 
 ## 3. Мы → CRM
 
