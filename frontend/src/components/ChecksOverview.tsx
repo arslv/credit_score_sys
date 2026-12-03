@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { components } from "../api/schema";
-import { formatAmount, formatDateTime } from "../lib/format";
+import { formatAmount, formatDate, formatDateTime } from "../lib/format";
 import { CreditDetails } from "./CreditDetails";
 import { CourtDetails } from "./CourtDetails";
 import { BureauFsspDetails, FsspDetails } from "./FsspDetails";
@@ -10,14 +10,28 @@ type CheckRow = components["schemas"]["CheckOut"];
 type BureauCheck = components["schemas"]["BureauCheckOut"];
 type PassportCheck = components["schemas"]["PassportCheckOut"];
 type BkiResult = components["schemas"]["BkiResultOut"];
+type PriorCheck = components["schemas"]["PersonCheckOut"];
+// Что нужно, чтобы показать итог проверки строкой: своя проверка заявки или
+// проверка человека из прошлой заявки.
+type SiteCheck = Pick<CheckRow, "source" | "status" | "parsed" | "fssp_details">;
 
 export type Tone = "ok" | "bad" | "warn" | "none";
 
-// Итог одной находки: что показал источник; bureau — из отчёта БКИ.
-type Line = { value: string; tone: Tone; bureau?: boolean; details?: ReactNode };
+// Итог одной находки: что показал источник; bureau — из отчёта БКИ;
+// priorNumber — проверка человека из прошлой заявки с этим номером.
+type Line = { value: string; tone: Tone; bureau?: boolean; priorNumber?: number; details?: ReactNode };
 // Строка — одна проверка (источник + субъект). Наша проверка и та же
 // проверка из отчёта бюро — в одной строке двумя итогами, а не двумя строками.
-type Row = { key: string; name: string; who?: string; hint?: string; lines: Line[]; quiet?: boolean };
+// prior — плашка «данные от … из заявки №…» под проверкой из прошлой заявки.
+type Row = {
+  key: string;
+  name: string;
+  who?: string;
+  hint?: string;
+  lines: Line[];
+  quiet?: boolean;
+  prior?: { text: string; stale: boolean };
+};
 
 // Худший итог строки: нарушение важнее замечания, «в порядке» — важнее «нет
 // данных» (ИНН не нашли мы, но нашло бюро — значит, ИНН есть).
@@ -87,7 +101,7 @@ const BUREAU_GROUP: Record<string, string> = {
 // Итог нашей проверки на сайте источника. У ФССП — сумма долга прямо в
 // строке и производства разворотом под ней (как у строки «БКИ»), чтобы было
 // видно, к какому источнику что относится (по отзыву 23.11.2026).
-function siteLine(c: CheckRow): Line {
+function siteLine(c: SiteCheck): Line {
   const line = fsspEndedLine(c) ?? { value: checkResultLabel(c.source, c.status), tone: checkTone(c.status) };
   if (c.source !== "fssp") return line;
   const total = (c.parsed as { fssp_total_amount?: number } | null)?.fssp_total_amount;
@@ -100,7 +114,7 @@ function siteLine(c: CheckRow): Line {
 
 // ФССП: открытых производств нет, но оконченные (в т. ч. оплаченные) были —
 // не «ничего не найдено» зелёным, а жёлтым с итогом (решение владельца 23.11.2026).
-function fsspEndedLine(c: CheckRow): Line | null {
+function fsspEndedLine(c: SiteCheck): Line | null {
   if (c.source !== "fssp" || c.status !== "ok" || !c.fssp_details) return null;
   const ended = c.fssp_details.filter((d) => d.status !== "active");
   if (ended.length === 0) return null;
@@ -130,6 +144,21 @@ function passportTone(status: string): Tone {
 export const subjectKey = (source: string, subjectType: string, subjectId?: string | null) =>
   `${source}|${subjectType}|${subjectType === "guarantor" ? (subjectId ?? "") : ""}`;
 
+// Плашка под проверкой из прошлой заявки (решение владельца 03.12.2026). На
+// решение по этой заявке такая проверка не влияет — для одобрения ФССП
+// проверяют в самой заявке.
+function priorNote(p: PriorCheck): { text: string; stale: boolean } {
+  const role = p.from_subject_type !== p.subject_type ? (p.from_subject_type === "guarantor" ? ", где был поручителем" : ", где был заявителем") : "";
+  const from = `Данные от ${formatDate(p.checked_at)} из заявки №${p.from_application_number}${role}`;
+  if (p.stale) return { text: `${from} — устарели, можно перепроверить.`, stale: true };
+  return {
+    text: p.source === "fssp" ? `${from}. Для одобрения проверьте в этой заявке.` : `${from}.`,
+    stale: false,
+  };
+}
+
+const ANSWERED = new Set(["ok", "hit", "no_data"]);
+
 // Последняя по времени проверка каждой пары «источник + субъект».
 function latest<T extends { source: string; subject_type: string; subject_id?: string | null }>(rows: T[]): T[] {
   const seen = new Map<string, T>();
@@ -153,6 +182,7 @@ export function ChecksOverview({
   bki,
   bkiAction = null,
   rowActions = {},
+  prior = [],
 }: {
   passport: PassportCheck[];
   checks: CheckRow[];
@@ -167,6 +197,8 @@ export function ChecksOverview({
   bkiAction?: ReactNode;
   /** Действия под строкой проверки, по subjectKey (ручные ФССП и Федресурс). */
   rowActions?: Record<string, ReactNode>;
+  /** Ручные проверки человека из его прошлых заявок — пока в этой их не прошли. */
+  prior?: PriorCheck[];
 }) {
   // МВД (отменённый реестр) не показываем — паспорт ниже по пунктам.
   const current = latest(
@@ -195,8 +227,10 @@ export function ChecksOverview({
   // по ключу «источник + субъект», бюро добавляется к нашей строке.
   function buildRows(sources: string[], title: string): Row[] {
     const rows = new Map<string, Row>();
+    const answered = new Set<string>();
     for (const c of current.filter((x) => sources.includes(x.source))) {
       const key = subjectKey(c.source, c.subject_type, c.subject_id);
+      if (ANSWERED.has(c.status)) answered.add(key);
       rows.set(key, {
         key,
         name: sourceMeta(c.source).label,
@@ -218,6 +252,16 @@ export function ChecksOverview({
           });
         }
       }
+    }
+    // Проверка из прошлой заявки — вместо «не проверено» (или рядом с
+    // «сайт недоступен»), пока в этой заявке нет настоящего ответа.
+    for (const p of prior.filter((x) => sources.includes(x.source))) {
+      const key = subjectKey(p.source, p.subject_type, p.subject_id);
+      const row = rows.get(key);
+      if (!row || answered.has(key)) continue;
+      const line: Line = { ...siteLine(p), priorNumber: p.from_application_number };
+      row.lines = row.lines.length === 1 && row.lines[0]!.value === "не проверено" ? [line] : [...row.lines, line];
+      row.prior = priorNote(p);
     }
     for (const b of bureauLatest.filter((x) => BUREAU_GROUP[x.source] === title)) {
       const key = subjectKey(b.source, b.subject_type);
@@ -365,6 +409,10 @@ function GroupCard({ title, rows, actions }: { title: string; rows: Row[]; actio
                           <span className="bki-tag" title="Проверка из отчёта бюро кредитных историй">
                             БКИ
                           </span>
+                        ) : line.priorNumber != null ? (
+                          <span className="bki-tag chk__prior-tag" title="Проверка из прошлой заявки этого человека">
+                            №{line.priorNumber}
+                          </span>
                         ) : (
                           // Рядом с итогом бюро — подписать и наш: проверка на сайте источника.
                           row.lines.length > 1 && (
@@ -381,6 +429,9 @@ function GroupCard({ title, rows, actions }: { title: string; rows: Row[]; actio
                         </div>
                       ) : null,
                     ])}
+                  {row.prior && (
+                    <p className={`chk__prior${row.prior.stale ? " chk__prior--stale" : ""}`}>{row.prior.text}</p>
+                  )}
                   {actions[row.key] && <div className="chk__action">{actions[row.key]}</div>}
                 </div>
               </li>

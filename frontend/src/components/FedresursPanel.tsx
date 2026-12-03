@@ -38,6 +38,7 @@ export function FedresursPanel({
   inn,
   latestCheck,
   canOperate,
+  hasPrior = false,
 }: {
   applicationId: string;
   subjectType: "applicant" | "guarantor";
@@ -53,6 +54,9 @@ export function FedresursPanel({
   address?: string | null;
   latestCheck: FedresursCheckSummary | null;
   canOperate: boolean;
+  /** Человека уже проверяли в прошлой заявке — итог показан строкой выше с
+      датой; вместо формы — кнопка «Перепроверить». */
+  hasPrior?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [rechecking, setRechecking] = useState(false);
@@ -103,7 +107,7 @@ export function FedresursPanel({
 
   const state = latestCheck == null ? "pending" : latestCheck.status === "hit" ? "hit" : "ok";
   const foundComment = typeof latestCheck?.parsed?.comment === "string" ? latestCheck.parsed.comment : null;
-  const showForm = canOperate && (state === "pending" || rechecking);
+  const showForm = canOperate && ((state === "pending" && !hasPrior) || rechecking);
 
   return (
     // Только действия (16.11.2026): итог — строкой «Федресурс» в «Проверках».
@@ -177,6 +181,12 @@ export function FedresursPanel({
             Сохранить
           </button>
         </div>
+      )}
+
+      {canOperate && state === "pending" && hasPrior && !rechecking && (
+        <button type="button" className="btn btn-small" onClick={() => setRechecking(true)}>
+          Перепроверить
+        </button>
       )}
 
       {/* Уже отмечено — повтор значком в углу строки. */}

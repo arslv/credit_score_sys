@@ -15,6 +15,7 @@ from app.api.contracts import router as contracts_router
 from app.api.dashboard import router as dashboard_router
 from app.api.employees import router as employees_router
 from app.api.fedresurs import router as fedresurs_router
+from app.api.person_checks import router as person_checks_router
 from app.api.fssp import router as fssp_router
 from app.api.imports import router as imports_router
 from app.api.bki import router as bki_router
@@ -111,6 +112,7 @@ app.include_router(settings_router)
 app.include_router(imports_router)
 app.include_router(fssp_router)
 app.include_router(fedresurs_router)
+app.include_router(person_checks_router)
 app.include_router(bki_router)
 app.include_router(manual_applications_router)
 app.include_router(partner_webhooks_router)

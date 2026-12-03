@@ -435,6 +435,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   create_application: "Заявка заведена вручную",
   edit_application: "Правка анкеты",
   delete_application: "Удаление заявки",
+  view_client: "Просмотр проверок клиента",
 };
 
 export function auditActionLabel(action: string): string {

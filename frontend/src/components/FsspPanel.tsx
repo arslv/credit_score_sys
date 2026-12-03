@@ -72,6 +72,7 @@ export function FsspPanel({
   latestCheck,
   canOperate,
   hasPostDecisionAlert,
+  hasPrior = false,
 }: {
   applicationId: string;
   subjectType: "applicant" | "guarantor";
@@ -79,6 +80,9 @@ export function FsspPanel({
   latestCheck: FsspCheckSummary | null;
   canOperate: boolean;
   hasPostDecisionAlert: boolean;
+  /** Человека уже проверяли в прошлой заявке — итог показан строкой выше
+      с датой; здесь кнопка «Перепроверить». */
+  hasPrior?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [regions, setRegions] = useState<{ code: string; label: string }[]>([]);
@@ -280,7 +284,13 @@ export function FsspPanel({
             onClick={() => searchMutation.mutate()}
           >
             {searchMutation.isPending && <Spinner />}
-            {searchMutation.isPending ? "Запрашиваем капчу…" : latestCheck ? "Проверить заново" : "Проверить"}
+            {searchMutation.isPending
+              ? "Запрашиваем капчу…"
+              : hasPrior
+                ? "Перепроверить"
+                : latestCheck
+                  ? "Проверить заново"
+                  : "Проверить"}
           </button>
           {regionPicker(false)}
         </div>

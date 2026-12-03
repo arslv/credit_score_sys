@@ -89,6 +89,21 @@ export function ApplicationDetailPage() {
       q.state.data?.bki_order?.pending || Object.keys(retryWaiting).length > 0 ? 3000 : false,
   });
 
+  // ФССП и банкротство человека из его прошлых заявок (решение владельца
+  // 03.12.2026) — показываем с датой, пока в этой заявке их не прошли. Ключ
+  // под ["application", id] — обновляется вместе с карточкой.
+  const priorQuery = useQuery({
+    queryKey: ["application", id, "person-checks"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/applications/{application_id}/person-checks", {
+        params: { path: { application_id: id! } },
+      });
+      if (error) throw error;
+      return data.items;
+    },
+    enabled: Boolean(id),
+  });
+
   const retryMutation = useMutation({
     mutationFn: async (checkId: string) => {
       const { data, error } = await api.POST(
@@ -166,6 +181,9 @@ export function ApplicationDetailPage() {
   // ФССП пройден — есть результат (найдено / не найдено); недоступность сайта
   // или ошибка — не пройден. Банкротство — есть отметка сотрудника.
   const fsspPassed = (c: CheckRow | null) => c?.status === "ok" || c?.status === "hit";
+  const priorChecks = priorQuery.data ?? [];
+  const hasPrior = (source: string, s: { type: string; id: string | null }) =>
+    priorChecks.some((p) => p.source === source && p.subject_type === s.type && (p.subject_id ?? null) === s.id);
   const manualState = manualSubjects.map((s) => {
     const fssp = findLatestCheck("fssp", s.type, s.id);
     const fed = findLatestCheck("fedresurs", s.type, s.id);
@@ -240,6 +258,7 @@ export function ApplicationDetailPage() {
           latestCheck={s.fssp}
           canOperate={canOperateFssp}
           hasPostDecisionAlert={app.fssp_post_decision_alert_subjects.includes(s.type)}
+          hasPrior={!s.fsspDone && hasPrior("fssp", s)}
         />
       );
       rowActions[subjectKey("fedresurs", s.type, s.id)] = (
@@ -259,6 +278,7 @@ export function ApplicationDetailPage() {
           }
           latestCheck={s.fed}
           canOperate={canOperateFssp}
+          hasPrior={!s.fedDone && hasPrior("fedresurs", s)}
         />
       );
     }
@@ -494,6 +514,7 @@ export function ApplicationDetailPage() {
           ) : null
         }
         rowActions={rowActions}
+        prior={priorChecks}
       />
 
       {/* Место под ответ ИИ по заявке — модуль в разработке (решение владельца 16.11.2026). */}

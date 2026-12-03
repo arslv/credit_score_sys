@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -348,6 +348,18 @@ class ClientRatingConfig(BaseModel):
     not_yet_counted: list[str] = Field(default_factory=list)
 
 
+class PersonChecksConfig(BaseModel):
+    """Проверки человека из прошлых заявок (решение владельца 03.12.2026):
+    ручные ФССП и банкротство, пройденные в другой заявке того же человека,
+    карточка показывает с датой. Старше stale_after_days[источник] дней —
+    плашка «устарели, можно перепроверить». На решение они не влияют ни
+    свежими, ни старыми (app/engine/person_checks.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stale_after_days: dict[Literal["fssp", "fedresurs"], Annotated[int, Field(ge=0)]] = Field(default_factory=dict)
+
+
 class RulesetConfig(BaseModel):
     """Полная схема YAML-конфига правил (ТЗ, «Конфиг правил и пороги»)."""
 
@@ -383,6 +395,10 @@ class RulesetConfig(BaseModel):
     # T23: рейтинг клиента — информационно, см. ClientRatingConfig. Необязателен:
     # версии правил до T23 его не содержат.
     client_rating: ClientRatingConfig | None = None
+    # Проверки человека из прошлых заявок — срок, после которого они
+    # «устарели». Необязателен: версии правил до 03.12.2026 его не содержат —
+    # тогда любая перенесённая проверка считается устаревшей.
+    person_checks: PersonChecksConfig | None = None
 
 
     @model_validator(mode="after")

@@ -839,6 +839,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{application_id}/person-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Application Person Checks */
+        get: operations["application_person_checks_api_applications__application_id__person_checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clients/{client_id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Checks */
+        get: operations["client_checks_api_clients__client_id__checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{application_id}/bki-request": {
         parameters: {
             query?: never;
@@ -1485,6 +1519,42 @@ export interface components {
              * Format: date-time
              */
             submitted_at: string;
+        };
+        /** ClientCheckOut */
+        ClientCheckOut: {
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Application Number */
+            application_number: number;
+            /** Subject Type */
+            subject_type: string;
+            /** Stale */
+            stale: boolean | null;
+            /** Stale After Days */
+            stale_after_days: number | null;
+            /** Parsed */
+            parsed: {
+                [key: string]: unknown;
+            } | null;
+            /** Fssp Details */
+            fssp_details?: components["schemas"]["FsspProductionOut"][] | null;
+        };
+        /** ClientChecksResponse */
+        ClientChecksResponse: {
+            /** Items */
+            items: components["schemas"]["ClientCheckOut"][];
         };
         /** ClientDetail */
         ClientDetail: {
@@ -2373,6 +2443,49 @@ export interface components {
             source: string;
             /** Kind */
             kind: string;
+        };
+        /**
+         * PersonCheckOut
+         * @description Проверка человека из другой его заявки.
+         */
+        PersonCheckOut: {
+            /** Subject Type */
+            subject_type: string;
+            /** Subject Id */
+            subject_id: string | null;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * From Application Id
+             * Format: uuid
+             */
+            from_application_id: string;
+            /** From Application Number */
+            from_application_number: number;
+            /** From Subject Type */
+            from_subject_type: string;
+            /** Stale */
+            stale: boolean;
+            /** Stale After Days */
+            stale_after_days: number | null;
+            /** Parsed */
+            parsed: {
+                [key: string]: unknown;
+            } | null;
+            /** Fssp Details */
+            fssp_details?: components["schemas"]["FsspProductionOut"][] | null;
+        };
+        /** PersonChecksResponse */
+        PersonChecksResponse: {
+            /** Items */
+            items: components["schemas"]["PersonCheckOut"][];
         };
         /** ReasonCodeOut */
         ReasonCodeOut: {
@@ -4225,6 +4338,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FedresursManualCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    application_person_checks_api_applications__application_id__person_checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonChecksResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_checks_api_clients__client_id__checks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientChecksResponse"];
                 };
             };
             /** @description Validation Error */

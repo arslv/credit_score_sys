@@ -37,6 +37,9 @@ AUDIT_LOG_ACTIONS = (
     "edit_application",
     # Удаление заявки целиком администратором (миграция 0028).
     "delete_application",
+    # Проверки человека по всем его заявкам — профиль клиента и прошлые
+    # проверки в карточке заявки (миграция 0029), app/api/person_checks.py.
+    "view_client",
 )
 STATUS_HISTORY_ACTOR_TYPES = ("system", "employee", "client")
 

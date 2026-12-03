@@ -5770,6 +5770,41 @@ mark {
   margin-top: 6px;
 }
 
+/* Проверка человека из прошлой заявки (03.12.2026): номер заявки меткой у
+   итога, под ним — плашка с датой; устаревшая — цветом замечания. */
+.chk__prior-tag {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.chk__prior {
+  margin: 6px 0 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.chk__prior--stale {
+  background: color-mix(in srgb, var(--status-gray) 12%, transparent);
+  color: var(--status-gray);
+}
+
+/* Профиль клиента: ФССП или банкротство старше срока из правил. */
+.stale-pill {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--status-gray) 14%, transparent);
+  color: var(--status-gray);
+  font-size: 11px;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
 .chk__bki-action {
   margin-top: var(--space-3);
   padding-top: var(--space-3);
@@ -8138,6 +8173,11 @@ mark {
   margin: 0 0 var(--space-2);
   font-size: var(--font-md);
   font-weight: 600;
+}
+
+/* Второй раздел профиля («Проверки» под заявками) — отступ от таблицы. */
+.cl-section--next {
+  margin-top: var(--space-6);
 }
 
 /* Росфинмониторинг: строки в одной карточке. */

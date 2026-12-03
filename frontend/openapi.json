@@ -2545,6 +2545,92 @@
         }
       }
     },
+    "/api/applications/{application_id}/person-checks": {
+      "get": {
+        "tags": [
+          "person-checks"
+        ],
+        "summary": "Application Person Checks",
+        "operationId": "application_person_checks_api_applications__application_id__person_checks_get",
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonChecksResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/clients/{client_id}/checks": {
+      "get": {
+        "tags": [
+          "person-checks"
+        ],
+        "summary": "Client Checks",
+        "operationId": "client_checks_api_clients__client_id__checks_get",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Client Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientChecksResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/applications/{application_id}/bki-request": {
       "post": {
         "tags": [
@@ -4378,6 +4464,113 @@
           "submitted_at"
         ],
         "title": "ClientApplicationItem"
+      },
+      "ClientCheckOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "application_number": {
+            "type": "integer",
+            "title": "Application Number"
+          },
+          "subject_type": {
+            "type": "string",
+            "title": "Subject Type"
+          },
+          "stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale"
+          },
+          "stale_after_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale After Days"
+          },
+          "parsed": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parsed"
+          },
+          "fssp_details": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FsspProductionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fssp Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "status",
+          "checked_at",
+          "application_id",
+          "application_number",
+          "subject_type",
+          "stale",
+          "stale_after_days",
+          "parsed"
+        ],
+        "title": "ClientCheckOut"
+      },
+      "ClientChecksResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClientCheckOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ClientChecksResponse"
       },
       "ClientDetail": {
         "properties": {
@@ -6948,6 +7141,125 @@
           "kind"
         ],
         "title": "PaymentOut"
+      },
+      "PersonCheckOut": {
+        "properties": {
+          "subject_type": {
+            "type": "string",
+            "title": "Subject Type"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "from_application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "From Application Id"
+          },
+          "from_application_number": {
+            "type": "integer",
+            "title": "From Application Number"
+          },
+          "from_subject_type": {
+            "type": "string",
+            "title": "From Subject Type"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "stale_after_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale After Days"
+          },
+          "parsed": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parsed"
+          },
+          "fssp_details": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FsspProductionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fssp Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_type",
+          "subject_id",
+          "source",
+          "status",
+          "checked_at",
+          "from_application_id",
+          "from_application_number",
+          "from_subject_type",
+          "stale",
+          "stale_after_days",
+          "parsed"
+        ],
+        "title": "PersonCheckOut",
+        "description": "Проверка человека из другой его заявки."
+      },
+      "PersonChecksResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonCheckOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PersonChecksResponse"
       },
       "ReasonCodeOut": {
         "properties": {
