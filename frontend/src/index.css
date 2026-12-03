@@ -7549,6 +7549,21 @@ mark {
 .table--crm .cell-ellipsis { max-width: 170px; }
 .table--crm td.cell-status { min-width: 180px; max-width: 240px; }
 
+/* Решение владельца 03.12.2026: ничего не обрезаем многоточием — длинное
+   ФИО, товар, номер или подпись переносится на следующую строку. */
+.table td.cell-ellipsis,
+.table--crm td.cell-id,
+.table--crm td.cell-status,
+.table--crm td.cell-status .cell-status__sub,
+.cr-item .cr-item__value,
+.na-photo .na-photo__hint,
+.sidebar-user .sidebar-user__name {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Панель списка заявок (24.11.2026): вкладки слева, поиск справа; под ними —
    фильтры-кнопки, видны сразу и нажимаются в один клик. */
 .list-bar {

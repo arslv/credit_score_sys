@@ -218,30 +218,56 @@ async def test_crm_decision_before_new_review_is_not_shown(admin_client, session
     assert item["crm_decision"] is None
 
 
-async def test_fresh_outcome_lingers_in_new_then_leaves(admin_client, session_factory, active_ruleset):
-    """Итог пришёл только что — заявка ещё в «Новых» (с отметкой «уходит»),
-    но не в счётчике; через полчаса её там нет."""
+async def _crm_decided(session_factory, application_id, *, outcome: str, age: timedelta) -> None:
+    """Решение оператора CRM, пришедшее age назад."""
+    async with session_factory() as session:
+        session.add(
+            ManualOverride(
+                application_id=application_id, decision_id=None, employee_id=None, from_outcome="manual_review",
+                to_outcome=outcome, reason_code=f"PARTNER_OPERATOR_OVERRIDE_{outcome.upper()}", comment="Отказ",
+                created_at=datetime.now(timezone.utc) - age,
+            )
+        )
+        await session.commit()
+
+
+async def test_new_and_decided_tabs_split_by_crm_decision(admin_client, session_factory, active_ruleset):
+    """«Новые» — CRM ещё не решила (наш отказ сам по себе заявку не убирает);
+    «Решённые в CRM» — решила. Только что решённая ещё полчаса видна в
+    «Новых» (с отметкой «уходит»), но не в счётчике."""
     await _admin(admin_client, session_factory)
-    count_before = (await admin_client.get("/api/applications/quick-counts")).json()["new"]
+    counts_before = (await admin_client.get("/api/applications/quick-counts")).json()
 
+    ours_only, _ = await _application(
+        session_factory, status="rejected_b", outcome="reject", status_age=timedelta(hours=1),
+    )
     fresh_id, fresh_app = await _application(
-        session_factory, status="rejected_b", outcome="reject", status_age=timedelta(minutes=5),
+        session_factory, status="gray_zone", outcome="manual_review", status_age=timedelta(hours=1),
     )
-    old_id, _ = await _application(
-        session_factory, status="rejected_b", outcome="reject", status_age=timedelta(minutes=31),
+    await _crm_decided(session_factory, fresh_app, outcome="reject", age=timedelta(minutes=5))
+    old_id, old_app = await _application(
+        session_factory, status="gray_zone", outcome="manual_review", status_age=timedelta(hours=1),
     )
-    working_id, _ = await _application(session_factory, status="awaiting_bki", outcome=None)
+    await _crm_decided(session_factory, old_app, outcome="approve", age=timedelta(minutes=31))
 
+    # Наш отказ без решения CRM — в «Новых», не уходит.
+    (item,) = await _list(admin_client, "new", ours_only)
+    assert item["new_linger_until"] is None
+    assert await _list(admin_client, "decided", ours_only) == []
+
+    # CRM решила 5 минут назад — ещё в «Новых», уходит; и уже в «Решённых».
     (fresh,) = await _list(admin_client, "new", fresh_id)
-    assert fresh["id"] == str(fresh_app)
     since = datetime.fromisoformat(fresh["new_linger_since"])
     until = datetime.fromisoformat(fresh["new_linger_until"])
     assert until - since == timedelta(minutes=30)
     assert until > datetime.now(timezone.utc)
+    assert [i["id"] for i in await _list(admin_client, "decided", fresh_id)] == [str(fresh_app)]
 
+    # CRM решила полчаса назад — только в «Решённых».
     assert await _list(admin_client, "new", old_id) == []
-    (working,) = await _list(admin_client, "new", working_id)
-    assert working["new_linger_until"] is None
+    (old,) = await _list(admin_client, "decided", old_id)
+    assert old["crm_decision"] == "approve"
 
-    # В счётчике «Новых» — только то, что в работе (+1 — заявка working).
-    assert (await admin_client.get("/api/applications/quick-counts")).json()["new"] == count_before + 1
+    counts = (await admin_client.get("/api/applications/quick-counts")).json()
+    assert counts["new"] == counts_before["new"] + 1  # только ours_only
+    assert counts["decided"] == counts_before["decided"] + 2

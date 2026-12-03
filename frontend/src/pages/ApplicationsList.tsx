@@ -10,13 +10,14 @@ import { applicationStatusLabel } from "../lib/labels";
 
 const PAGE_SIZE = 25;
 
-// Быстрые фильтры и их счётчики — с сервера. Решение владельца 23.11.2026:
-// три вкладки — «Новые» (итога ещё нет), «Серая зона», «Все».
-type View = "new" | "gray" | "all";
+// Быстрые фильтры и их счётчики — с сервера. Решение владельца 03.12.2026:
+// «Новые» — CRM по заявке ещё не решила, «Решённые в CRM» — одобрила или
+// отказала, «Все». Вкладку «Серая зона» убрали.
+type View = "new" | "decided" | "all";
 
 const VIEW_LABELS: Record<View, string> = {
   new: "Новые",
-  gray: "Серая зона",
+  decided: "Решённые в CRM",
   all: "Все",
 };
 
@@ -39,11 +40,11 @@ const CREATE_ROLES = ["admin", "operator"];
 export function ApplicationsListPage() {
   const { employee } = useAuth();
   const navigate = useNavigate();
-  // Вкладка, страница и поиск — в адресе (?view=gray&page=2&q=…): «Назад» из
+  // Вкладка, страница и поиск — в адресе (?view=decided&page=2&q=…): «Назад» из
   // заявки возвращает в ту же вкладку и на ту же страницу (отзыв 24.11.2026).
   const [params, setParams] = useSearchParams();
   const rawView = params.get("view");
-  const view: View = rawView === "gray" || rawView === "all" ? rawView : "new";
+  const view: View = rawView === "decided" || rawView === "all" ? rawView : "new";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const patchParams = (patch: Record<string, string | null>) =>
     setParams(
@@ -70,8 +71,9 @@ export function ApplicationsListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  // «Новые» обновляются сами (решение владельца 03.12.2026): заявка с только
-  // что пришедшим итогом там ещё полчаса, бледная, и уходит без перезагрузки.
+  // «Новые» обновляются сами (решение владельца 03.12.2026): заявка, по
+  // которой CRM только что решила, там ещё полчаса, бледная, и уходит без
+  // перезагрузки.
   const refetchInterval = view === "new" ? 60_000 : false;
   const now = useNow(view === "new" ? 30_000 : null);
 

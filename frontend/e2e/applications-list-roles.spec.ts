@@ -33,8 +33,8 @@ test("наблюдатель: список тот же", async ({ page }) => {
 test("администратор: в очереди под статусом — что сделать и сколько ждёт; меню «⋮» открывает заявку", async ({ page }) => {
   const seed = loadSeed();
   await login(page, seed.admin.email, seed.admin.password);
-  await page.goto("/applications");
-  await page.getByRole("button", { name: /^Серая зона · \d+/ }).click();
+  // Вкладки «Серая зона» больше нет (03.12.2026) — серая зона фильтром статуса.
+  await page.goto("/applications?view=all&status=gray_zone");
 
   await expect(page.getByRole("table")).toBeVisible({ timeout: 10_000 });
   const firstRow = page.locator("tbody tr").first();
