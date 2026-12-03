@@ -44,6 +44,23 @@ def render_comment(mapping: StatusMappingEntry, **context: Any) -> str:
     return mapping.comment_template.format_map(_SafeDict(context))
 
 
+CRM_DECISION_OUTCOMES = ("approve", "reject")
+
+
+def get_crm_decision(crm_status: str) -> str | None:
+    """Статус заказа в CRM -> итог оператора (approve | reject) по
+    crm_decisions конфига; не решение (на доработку, проверка) — None."""
+    outcome = (_load_raw().get("crm_decisions") or {}).get(crm_status)
+    if outcome is None:
+        return None
+    if outcome not in CRM_DECISION_OUTCOMES:
+        raise ValueError(
+            f"crm_decisions[{crm_status!r}] = {outcome!r}: ожидается approve или reject "
+            f"({get_settings().status_mapping_path})"
+        )
+    return outcome
+
+
 def get_all_reason_notes() -> dict[str, str]:
     raw = _load_raw()
     return dict(raw.get("reason_notes") or {})

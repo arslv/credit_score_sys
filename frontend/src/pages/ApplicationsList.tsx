@@ -70,7 +70,13 @@ export function ApplicationsListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
+  // «Новые» обновляются сами (решение владельца 03.12.2026): заявка с только
+  // что пришедшим итогом там ещё полчаса, бледная, и уходит без перезагрузки.
+  const refetchInterval = view === "new" ? 60_000 : false;
+  const now = useNow(view === "new" ? 30_000 : null);
+
   const countsQuery = useQuery({
+    refetchInterval,
     queryKey: ["applications", "quick-counts"],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/applications/quick-counts");
@@ -80,6 +86,7 @@ export function ApplicationsListPage() {
   });
 
   const query = useQuery({
+    refetchInterval,
     queryKey: ["applications", view, filters, page, q],
     queryFn: async () => {
       const { data, error } = await api.GET("/api/applications", {
@@ -241,8 +248,14 @@ export function ApplicationsListPage() {
             </tr>
           </thead>
           <tbody>
-            {query.data.items.map((item) => (
-              <tr key={item.id} className={`crm-row crm-row--${statusTone(item.status)}`} onClick={(e) => openRow(e, item.id)}>
+            {query.data.items.map((item) => {
+              const leaving = view === "new" && item.new_linger_since && item.new_linger_until ? item : null;
+              return (
+              <tr
+                key={item.id}
+                className={`crm-row crm-row--${statusTone(item.status)}${leaving ? " crm-row--leaving" : ""}`}
+                onClick={(e) => openRow(e, item.id)}
+              >
                 <td className="cell-id" title={`Заявка №${item.number}`}>
                   {item.source === "manual" ? (
                     <>
@@ -273,6 +286,9 @@ export function ApplicationsListPage() {
                   <span className={`status-pill status-pill--${statusTone(item.status)}`}>
                     {applicationStatusLabel(item.status)}
                   </span>
+                  {leaving && (
+                    <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
+                  )}
                   {item.action_text && (
                     <span className="cell-status__sub">
                       <span className={`action-dot action-dot--${item.action_kind}`} aria-hidden="true" />
@@ -280,10 +296,18 @@ export function ApplicationsListPage() {
                       {item.waiting_since && <span className="muted"> · {formatElapsed(item.waiting_since)}</span>}
                     </span>
                   )}
-                  {item.has_override && item.override_matches_system === false && (
-                    <span className="cell-status__sub" title="Итог оператора не совпадает с последним решением системы">
-                      Оператор изменил статус
+                  {item.crm_decision ? (
+                    <span className="cell-status__sub">
+                      <span className={`action-dot action-dot--crm-${item.crm_decision}`} aria-hidden="true" />
+                      CRM: {item.crm_decision === "approve" ? "одобрено" : "отказ"}
                     </span>
+                  ) : (
+                    item.has_override &&
+                    item.override_matches_system === false && (
+                      <span className="cell-status__sub" title="Итог оператора не совпадает с последним решением системы">
+                        Оператор изменил статус
+                      </span>
+                    )
                   )}
                 </td>
                 <td className="cell-menu">
@@ -295,7 +319,8 @@ export function ApplicationsListPage() {
                   />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         </div>
@@ -305,6 +330,43 @@ export function ApplicationsListPage() {
         <Pagination page={page} pageSize={PAGE_SIZE} total={query.data.total} onPage={setPage} />
       )}
     </section>
+  );
+}
+
+// Текущее время, обновляется раз в ms (null — не обновляется): кольцо
+// «скоро уйдёт» в «Новых» убывает без перезагрузки.
+function useNow(ms: number | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (ms == null) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), ms);
+    return () => window.clearInterval(timer);
+  }, [ms]);
+  return now;
+}
+
+// Кольцо-таймер у заявки, которая скоро уйдёт из «Новых» (итог уже есть):
+// убывает от полного до нуля. Без текста — решение владельца 03.12.2026.
+function LeaveTimer({ since, until, now }: { since: string; until: string; now: number }) {
+  const start = new Date(since).getTime();
+  const end = new Date(until).getTime();
+  const left = end > start ? Math.min(1, Math.max(0, (end - now) / (end - start))) : 0;
+  const r = 5;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className="leave-timer" viewBox="0 0 14 14" aria-hidden="true">
+      <circle className="leave-timer__track" cx="7" cy="7" r={r} />
+      <circle
+        className="leave-timer__left"
+        cx="7"
+        cy="7"
+        r={r}
+        strokeDasharray={length}
+        strokeDashoffset={length * (1 - left)}
+        transform="rotate(-90 7 7)"
+      />
+    </svg>
   );
 }
 

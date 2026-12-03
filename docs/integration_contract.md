@@ -99,6 +99,30 @@
 | `guarantors[].birthDate`, `passportSeries`, `passportNumber`, `issuedDate`, `registrationAddress` | Поручителя не проверяем; одобрение «под поручителя» не получится. |
 | `applicant` — паспорт заявителя (`lastName`, `firstName`, `fatherName`, `birthDate`, `passportSeries`, `passportNumber`, `issuedDate`, `issuedBy`, `divisionCode`, `registrationAddress`, `phone`) | Нужно **только если у нас выключено распознавание фото**: тогда заявка ждёт паспорт. `/scoring` без него принимается (`200`): условия сделки сохраняем, а паспорт вписывает наш сотрудник в админке — проверка начнётся после этого. Пока распознавание включено — не нужно. |
 
+## 2а. CRM → нам: смена статуса заказа
+
+`POST https://<наш хост>/api/v1/crm/status` — CRM шлёт каждую смену статуса
+заказа, кроме «на рассмотрении» (на неё уходит `/scoring`). Адрес CRM берёт
+из `scoring-url`, заменяя `/scoring` на `/status` (правка CRM от 03.12.2026).
+
+```json
+{"orderId": 123456, "status": "denied", "statusLabel": "Отказ", "changedAt": "2026-12-03T17:30:00Z"}
+```
+
+| Поле | Что это |
+| --- | --- |
+| `orderId` | Номер заказа в CRM. |
+| `status` | Код статуса в CRM (`denied`, `allow`, `to_offer`, `returned`…). |
+| `statusLabel` | Подпись статуса в CRM, показываем в карточке как есть. |
+| `changedAt` | Когда сменили, ISO 8601 UTC. |
+
+Ответ всегда `200 {"status":"accepted"}`, в том числе по заказу, которого у
+нас нет. Что считаем решением оператора, задаёт `crm_decisions` в
+`config/status_mapping.yaml`: отказ или одобрение пишется в
+`manual_overrides`, остальные статусы (на доработку, проверка) идут только в
+журнал. Наш статус заявки не меняется. Серая зона, по которой CRM уже решила,
+уходит из вкладки «Серая зона» и из очереди.
+
 ## 3. Мы → CRM
 
 Базовый адрес их API — `PARTNER_OUTBOUND_URL` (без пути). Мы добавляем пути

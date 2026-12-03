@@ -2846,6 +2846,50 @@
         }
       }
     },
+    "/api/v1/crm/status": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "summary": "Receive Status",
+        "description": "Оператор CRM сменил статус заказа. Решение (отказ / одобрение — по\ncrm_decisions конфига) — новой строкой в manual_overrides: карточка и\nсписок показывают его рядом с нашим решением. Наш статус заявки не\nменяется (решение владельца 03.12.2026). Заказ, которого у нас нет, и\nстатусы-не-решения — только в журнал, ответ всё равно 200.",
+        "operationId": "receive_status_api_v1_crm_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Receive Status Api V1 Crm Status Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -3003,6 +3047,17 @@
               }
             ],
             "title": "Registrationaddress"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
         "type": "object",
@@ -3443,6 +3498,41 @@
               }
             ],
             "title": "Decided At"
+          },
+          "crm_decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crm Decision"
+          },
+          "new_linger_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Linger Since"
+          },
+          "new_linger_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Linger Until"
           }
         },
         "type": "object",
@@ -3897,6 +3987,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -3909,6 +4000,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -3935,6 +4027,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -3947,6 +4040,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -3966,6 +4060,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -3980,6 +4075,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -4006,6 +4102,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -4020,6 +4117,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -4034,6 +4132,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -6328,7 +6427,14 @@
             "title": "Fathername"
           },
           "phone": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Phone"
           },
           "passportPhotos": {
@@ -6343,8 +6449,7 @@
         "required": [
           "orderId",
           "lastName",
-          "firstName",
-          "phone"
+          "firstName"
         ],
         "title": "NewOrderIn",
         "description": "NewOrderNotification из их api.yml."
@@ -6446,6 +6551,47 @@
           "changed_by"
         ],
         "title": "OcrSettingsOut"
+      },
+      "OrderStatusIn": {
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "title": "Orderid"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statuslabel"
+          },
+          "changedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orderId",
+          "status"
+        ],
+        "title": "OrderStatusIn",
+        "description": "Смена статуса заказа в CRM (правка CRM 03.12.2026, ИЗМЕНЕНИЯ.md):\nstatus — их type_name (denied, allow, returned…), statusLabel — подпись\nстатуса в CRM, changedAt — когда сменили (ISO, UTC)."
       },
       "OverridesSummary": {
         "properties": {

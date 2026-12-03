@@ -37,6 +37,19 @@ approved:
   partner_status: approved
   comment_template: "Одобрено: сумма {approved_amount}, срок {approved_term} мес., первый взнос {required_down_pay}."
 
+# Решение оператора в CRM (CRM шлёт каждую смену статуса заказа в
+# POST /api/v1/crm/status, решение владельца 03.12.2026): статус CRM (её
+# type_name) -> итог (approve | reject), пишется в manual_overrides. Статусы,
+# которых здесь нет (вернули на доработку, проверка и т.п.), — не решение:
+# только в журнал integration_events.
+crm_decisions:
+  denied: reject
+  allow: approve
+  to_offer: approve
+  wait_first_payment: approve
+  to_contract: approve
+  partner_approval: approve
+
 # Тексты оператору по коду причины (T09, расширено в T11) — build_operator_comment
 # берёт шаблон по reason (или id, если reason не задан) сработавшего правила из
 # hard_stops/stage_b_pre_bki/soft_rules (config/rulesets/dev.yaml) и подставляет

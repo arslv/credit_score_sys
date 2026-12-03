@@ -1,12 +1,14 @@
 """Вход от CRM — по их API (api.yml от CRM, «Исходящие запросы» с их стороны).
 Полный контракт — docs/integration_contract.md.
 
-Два входа (базовый адрес, который мы даём CRM: https://<наш хост>/api/v1/crm):
+Три входа (базовый адрес, который мы даём CRM: https://<наш хост>/api/v1/crm):
 - POST /new-order — новая заявка с сайта: номер заявки (orderId), ФИО,
   телефон, фото паспорта (passportPhotos: первое — разворот, второе —
   прописка; base64 или ссылка). Сразу 200, дальше асинхронно: OCR → стадия А.
 - POST /scoring — «Рассмотреть»: категория, цена, первый взнос, срок, доход,
   платежи по кредитам, согласие на БКИ, поручители. 200 → стадия Б.
+- POST /status — смена статуса заказа в CRM (отказ, одобрение, на доработку…):
+  решение оператора пишем в manual_overrides, наш статус не меняем.
 
 Их тела переводим во внутренний формат анкеты (тот же снимок external_
 snapshots stage="B", что читает стадия Б) — конвейер от формата CRM не
@@ -38,7 +40,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.db import get_session
 from app.integrations.adapter import content_hash as compute_content_hash
-from app.models import Application, Document, ExternalSnapshot, PartnerInboundEvent, StatusHistory
+from app.integrations.status_mapping import get_crm_decision
+from app.models import (
+    Application, Decision, Document, ExternalSnapshot, IntegrationEvent, ManualOverride, PartnerInboundEvent,
+    StatusHistory,
+)
 from app.ocr.service import crm_form_ocr_result, fields_from_crm
 from app.storage.base import Storage
 from app.system_settings import is_ocr_enabled
@@ -586,4 +592,98 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
 
         process_single_application_task.delay(str(application_id))
 
+    return {"status": "accepted"}
+
+
+class OrderStatusIn(BaseModel):
+    """Смена статуса заказа в CRM (правка CRM 03.12.2026, ИЗМЕНЕНИЯ.md):
+    status — их type_name (denied, allow, returned…), statusLabel — подпись
+    статуса в CRM, changedAt — когда сменили (ISO, UTC)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    orderId: int
+    status: str
+    statusLabel: str | None = None
+    changedAt: str | None = None
+
+
+_OVERRIDE_REASON = {"approve": "PARTNER_OPERATOR_OVERRIDE_APPROVE", "reject": "PARTNER_OPERATOR_OVERRIDE_REJECT"}
+
+
+@router.post("/status", dependencies=[Depends(verify_partner_webhook)])
+async def receive_status(payload: OrderStatusIn, request: Request, session: AsyncSession = Depends(get_session)) -> dict:
+    """Оператор CRM сменил статус заказа. Решение (отказ / одобрение — по
+    crm_decisions конфига) — новой строкой в manual_overrides: карточка и
+    список показывают его рядом с нашим решением. Наш статус заявки не
+    меняется (решение владельца 03.12.2026). Заказ, которого у нас нет, и
+    статусы-не-решения — только в журнал, ответ всё равно 200."""
+    external_id = str(payload.orderId)
+    raw_body = await request.json()
+    body_hash = hashlib.sha256(
+        json.dumps(raw_body, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+    ).hexdigest()
+    event_id = f"status:{external_id}:{body_hash}"
+    if await _already_received(session, event_id):
+        return {"status": "accepted"}
+
+    application = (
+        await session.execute(select(Application).where(Application.external_id == external_id))
+    ).scalar_one_or_none()
+    application_id = application.id if application is not None else None
+    outcome = get_crm_decision(payload.status)
+
+    # Правило 3 CLAUDE.md: сырое тело — до разбора.
+    session.add(
+        IntegrationEvent(
+            application_id=application_id, direction="inbound", operation="crm_status", status="ok", request=raw_body,
+        )
+    )
+    recorded = False
+    if application is not None and outcome is not None:
+        latest_decision = (
+            await session.execute(
+                select(Decision)
+                .where(Decision.application_id == application.id)
+                .order_by(Decision.created_at.desc())
+                .limit(1)
+            )
+        ).scalars().first()
+        latest_override = (
+            await session.execute(
+                select(ManualOverride)
+                .where(ManualOverride.application_id == application.id)
+                .order_by(ManualOverride.created_at.desc())
+                .limit(1)
+            )
+        ).scalars().first()
+        # Одобрение в CRM проходит несколько статусов подряд (одобрено -> к
+        # сделке -> к договору) — это одно решение, вторую строку не пишем.
+        same_as_last = (
+            latest_override is not None
+            and latest_override.to_outcome == outcome
+            and (latest_decision is None or latest_override.created_at >= latest_decision.created_at)
+        )
+        if not same_as_last:
+            session.add(
+                ManualOverride(
+                    application_id=application.id,
+                    decision_id=latest_decision.id if latest_decision is not None else None,
+                    employee_id=None,
+                    from_outcome=latest_decision.outcome if latest_decision is not None else application.status,
+                    to_outcome=outcome,
+                    reason_code=_OVERRIDE_REASON[outcome],
+                    comment=payload.statusLabel,
+                )
+            )
+            recorded = True
+    session.add(
+        PartnerInboundEvent(event_id=event_id, endpoint="status", external_id=external_id, application_id=application_id)
+    )
+    await session.commit()
+    logger.info(
+        "partner_crm_status", external_id=external_id,
+        application_id=str(application_id) if application_id else None,
+        crm_status=payload.status, outcome=outcome, recorded=recorded,
+    )
     return {"status": "accepted"}

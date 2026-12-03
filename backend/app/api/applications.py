@@ -165,6 +165,12 @@ class ApplicationListItem(BaseModel):
     sales_point: str | None = None
     anket_count: int = 1
     decided_at: datetime | None = None
+    # Итог оператора CRM (approve | reject) после последнего решения системы.
+    crm_decision: str | None = None
+    # Итог пришёл недавно — заявка ещё видна в «Новых» до new_linger_until
+    # (с new_linger_since); иначе оба None.
+    new_linger_since: datetime | None = None
+    new_linger_until: datetime | None = None
 
 
 async def _latest_outcome(session: AsyncSession, application_id: UUID, stage: str) -> Decision | None:
@@ -224,6 +230,8 @@ def _latest_override_mismatch_clause():
             ManualOverride.application_id == Application.id,
             ManualOverride.id == latest_override,
             ManualOverride.to_outcome != latest_outcome,
+            # Решение CRM по серой зоне — не расхождение (зеркало _to_item).
+            Application.status != "gray_zone",
         )
     )
 
@@ -261,6 +269,64 @@ _QUEUE_ROLES = ("operator", "admin")
 _NEW_STATUSES = (
     "received", "awaiting_data", "ocr", "ocr_failed", "stage_a", "to_operator", "stage_b", "awaiting_bki",
 )
+# Решение владельца 03.12.2026: заявка, по которой только что пришёл итог,
+# ещё полчаса видна в «Новых» — бледной, с таймером «скоро уйдёт», чтобы не
+# пропадала из вкладки на глазах. В счётчик вкладки не входит: там — только
+# то, что ещё в работе.
+_NEW_LINGER_STATUSES = ("rejected_a", "rejected_b", "approved", "gray_zone")
+_NEW_LINGER = timedelta(minutes=30)
+
+# Итог оператора CRM (manual_overrides.to_outcome): approve/reject — вход
+# /status; approved/rejected — старый путь через конфликт записи статуса.
+_CRM_APPROVE = ("approve", "approved")
+_CRM_REJECT = ("reject", "rejected")
+
+
+def _status_since_expr():
+    """С какого момента заявка в текущем статусе (последняя запись истории)."""
+    return (
+        select(func.max(StatusHistory.created_at))
+        .where(StatusHistory.application_id == Application.id, StatusHistory.to_status == Application.status)
+        .correlate(Application)
+        .scalar_subquery()
+    )
+
+
+def _new_view_clause():
+    """Вкладка «Новые»: итога ещё нет — или он пришёл меньше _NEW_LINGER назад."""
+    since = func.coalesce(_status_since_expr(), Application.submitted_at)
+    return or_(
+        Application.status.in_(_NEW_STATUSES),
+        and_(
+            Application.status.in_(_NEW_LINGER_STATUSES),
+            since >= datetime.now(timezone.utc) - _NEW_LINGER,
+        ),
+    )
+
+
+def _crm_decided_clause():
+    """Оператор CRM уже решил (одобрил / отказал) после последнего решения
+    нашего сервиса — серая зона больше не ждёт ничьего решения."""
+    latest_decision_at = (
+        select(func.max(Decision.created_at))
+        .where(Decision.application_id == Application.id)
+        .correlate(Application)
+        .scalar_subquery()
+    )
+    return exists(
+        select(ManualOverride.id)
+        .where(
+            ManualOverride.application_id == Application.id,
+            ManualOverride.to_outcome.in_(_CRM_APPROVE + _CRM_REJECT),
+            ManualOverride.created_at >= func.coalesce(latest_decision_at, Application.submitted_at),
+        )
+        .correlate(Application)
+    )
+
+
+def _gray_open_clause():
+    """Серая зона, по которой CRM ещё не решила — вкладка «Серая зона»."""
+    return and_(Application.status == "gray_zone", ~_crm_decided_clause())
 
 
 def _application_search(token: str):
@@ -299,12 +365,13 @@ def _queue_clause(role: str):
     if role == "operator":
         return or_(
             Application.status.in_(("ocr_failed", "awaiting_bki")),
-            and_(Application.status == "gray_zone", _fssp_unchecked_gray_clause()),
+            and_(_gray_open_clause(), _fssp_unchecked_gray_clause()),
             _freeze_pending_clause(),
         )
     if role == "admin":
         return or_(
-            Application.status.in_(("gray_zone", "awaiting_bki")),
+            Application.status == "awaiting_bki",
+            _gray_open_clause(),
             _latest_override_mismatch_clause(),
             _freeze_pending_clause(),
         )
@@ -362,6 +429,7 @@ def _queue_entry(
     freeze_at: datetime | None,
     mismatch_override: ManualOverride | None,
     status_since: datetime,
+    crm_decided: bool = False,
 ) -> tuple[str, str, datetime] | None:
     """(вид действия, короткий текст, с какого момента ждёт) — если заявка в
     очереди этой роли, иначе None. Короткие тексты — для колонки списка; полные
@@ -374,7 +442,10 @@ def _queue_entry(
             return ("data", "Заполнить анкету", status_since)
         if status == "awaiting_bki":
             return ("bki", "Запросить КИ", status_since)
-        if status == "gray_zone" and latest_b is not None and latest_b.reason_code == "FSSP_NOT_CHECKED":
+        if (
+            status == "gray_zone" and not crm_decided
+            and latest_b is not None and latest_b.reason_code == "FSSP_NOT_CHECKED"
+        ):
             return ("fssp", "Проверить ФССП", latest_b.created_at)
         if freeze_at is not None:
             return ("compliance", "Проверить совпадение с перечнем", freeze_at)
@@ -382,7 +453,7 @@ def _queue_entry(
     if role == "admin":
         if status == "awaiting_bki":
             return ("bki", "Запросить КИ", status_since)
-        if status == "gray_zone":
+        if status == "gray_zone" and not crm_decided:
             return ("gray", "Решение по серой зоне", latest_b.created_at if latest_b else status_since)
         if mismatch_override is not None:
             return ("override", "Проверить изменение", mismatch_override.created_at)
@@ -417,7 +488,7 @@ async def quick_counts(
         # None — у роли нет своей очереди (наблюдатель, администратор): чип не показываем.
         "action": await _count(queue) if queue is not None else None,
         "new": await _count(Application.status.in_(_NEW_STATUSES)),
-        "gray": await _count(Application.status == "gray_zone"),
+        "gray": await _count(_gray_open_clause()),
         "today": await _count(Application.submitted_at >= _service_today_start_utc()),
         "all": await _count(),
     }
@@ -461,9 +532,9 @@ async def list_applications(
             return Page(items=[], total=0, page=params.page, page_size=params.page_size)
         stmt = stmt.where(queue)
     elif view == "new":
-        stmt = stmt.where(Application.status.in_(_NEW_STATUSES))
+        stmt = stmt.where(_new_view_clause())
     elif view == "gray":
-        stmt = stmt.where(Application.status == "gray_zone")
+        stmt = stmt.where(_gray_open_clause())
     elif view == "today":
         stmt = stmt.where(Application.submitted_at >= _service_today_start_utc())
     if status_filter:
@@ -549,10 +620,22 @@ async def list_applications(
         override_matches = None
         if override is not None and latest_decision is not None:
             override_matches = override.to_outcome == latest_decision.outcome
-        mismatch_override = override if override_matches is False else None
+        # Решение CRM по серой зоне — не расхождение: серая зона и ждала его.
+        mismatch_override = (
+            override if override_matches is False and application.status != "gray_zone" else None
+        )
+        crm_decision = None
+        if override is not None and (latest_decision is None or override.created_at >= latest_decision.created_at):
+            if override.to_outcome in _CRM_APPROVE:
+                crm_decision = "approve"
+            elif override.to_outcome in _CRM_REJECT:
+                crm_decision = "reject"
         entry = _queue_entry(
             employee.role, application.status, decision_b, freeze_at, mismatch_override, status_since,
+            crm_decided=crm_decision is not None,
         )
+        linger_until = status_since + _NEW_LINGER
+        lingering = application.status in _NEW_LINGER_STATUSES and datetime.now(timezone.utc) < linger_until
 
         snapshot_b = (
             await session.execute(
@@ -587,6 +670,9 @@ async def list_applications(
             sales_point=stage_b_deal.get("sales_point") or None,
             anket_count=1 + guarantors,
             decided_at=latest_decision.created_at if latest_decision else None,
+            crm_decision=crm_decision,
+            new_linger_since=status_since if lingering else None,
+            new_linger_until=linger_until if lingering else None,
         )
         return item, override_matches
 

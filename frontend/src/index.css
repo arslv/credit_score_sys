@@ -823,6 +823,9 @@ a:hover {
   background: var(--color-accent);
 }
 
+.action-dot--crm-approve { background: var(--status-ok); }
+.action-dot--crm-reject { background: var(--status-bad); }
+
 /* Справка */
 
 .help-steps {
@@ -7457,6 +7460,25 @@ mark {
 .crm-row--reject td:first-child { box-shadow: inset 3px 0 0 var(--status-bad); }
 .crm-row--gray td:first-child { box-shadow: inset 3px 0 0 var(--status-gray); }
 .crm-row--progress td:first-child { box-shadow: inset 3px 0 0 var(--status-neutral); }
+
+/* Итог уже есть — заявка скоро уйдёт из «Новых»: бледная строка и кольцо-таймер. */
+.crm-row--leaving td { opacity: 0.45; }
+.crm-row--leaving:hover td { opacity: 0.8; }
+
+.leave-timer {
+  width: 14px;
+  height: 14px;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+.leave-timer circle {
+  fill: none;
+  stroke-width: 2;
+}
+
+.leave-timer__track { stroke: var(--color-border); }
+.leave-timer__left { stroke: var(--color-text-muted); }
 
 .table tbody tr.crm-row:hover {
   background: var(--color-subtle);

@@ -965,6 +965,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crm/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Status
+         * @description Оператор CRM сменил статус заказа. Решение (отказ / одобрение — по
+         *     crm_decisions конфига) — новой строкой в manual_overrides: карточка и
+         *     список показывают его рядом с нашим решением. Наш статус заявки не
+         *     меняется (решение владельца 03.12.2026). Заказ, которого у нас нет, и
+         *     статусы-не-решения — только в журнал, ответ всё равно 200.
+         */
+        post: operations["receive_status_api_v1_crm_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1025,6 +1049,8 @@ export interface components {
             divisionCode?: string | null;
             /** Registrationaddress */
             registrationAddress?: string | null;
+            /** Phone */
+            phone?: string | null;
         };
         /** ApplicationDetail */
         ApplicationDetail: {
@@ -1165,6 +1191,12 @@ export interface components {
             anket_count: number;
             /** Decided At */
             decided_at?: string | null;
+            /** Crm Decision */
+            crm_decision?: string | null;
+            /** New Linger Since */
+            new_linger_since?: string | null;
+            /** New Linger Until */
+            new_linger_until?: string | null;
         };
         /** AuditLogOut */
         AuditLogOut: {
@@ -1324,29 +1356,44 @@ export interface components {
         };
         /** Body_import_blacklist_api_references_blacklist_import_post */
         Body_import_blacklist_api_references_blacklist_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_contracts_api_imports_contracts_post */
         Body_upload_contracts_api_imports_contracts_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Data As Of */
             data_as_of?: string | null;
         };
         /** Body_upload_historical_applications_api_imports_historical_applications_post */
         Body_upload_historical_applications_api_imports_historical_applications_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_payment_schedule_api_imports_payment_schedule_post */
         Body_upload_payment_schedule_api_imports_payment_schedule_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_payments_api_imports_payments_post */
         Body_upload_payments_api_imports_payments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Data As Of
@@ -2132,7 +2179,7 @@ export interface components {
             /** Fathername */
             fatherName?: string | null;
             /** Phone */
-            phone: string;
+            phone?: string | null;
             /** Passportphotos */
             passportPhotos?: string[];
         };
@@ -2169,6 +2216,22 @@ export interface components {
             changed_at: string | null;
             /** Changed By */
             changed_by: string | null;
+        };
+        /**
+         * OrderStatusIn
+         * @description Смена статуса заказа в CRM (правка CRM 03.12.2026, ИЗМЕНЕНИЯ.md):
+         *     status — их type_name (denied, allow, returned…), statusLabel — подпись
+         *     статуса в CRM, changedAt — когда сменили (ISO, UTC).
+         */
+        OrderStatusIn: {
+            /** Orderid */
+            orderId: number;
+            /** Status */
+            status: string;
+            /** Statuslabel */
+            statusLabel?: string | null;
+            /** Changedat */
+            changedAt?: string | null;
         };
         /** OverridesSummary */
         OverridesSummary: {
@@ -4376,6 +4439,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScoringIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_status_api_v1_crm_status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderStatusIn"];
             };
         };
         responses: {

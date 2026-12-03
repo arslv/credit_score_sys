@@ -523,11 +523,24 @@ async def test_list_queues_are_per_role_and_sorted_by_waiting_time(
     assert str(waiting_id) not in ids(gray)
     today = (await admin_client.get("/api/applications", params={"view": "today", "page_size": 50})).json()
     assert {str(waiting_id), str(frozen_id)} <= ids(today)
-    # «Новые» — заявки без итога: переданная оператору — да, отказ — нет.
-    new = (await admin_client.get("/api/applications", params={"view": "new", "page_size": 50})).json()
-    assert str(waiting_id) in ids(new)
-    assert str(frozen_id) not in ids(new)
-    assert (await admin_client.get("/api/applications/quick-counts")).json()["new"] == new["total"]
+    # «Новые» — заявки без итога: переданная оператору — да. Отказ пришёл
+    # только что — ещё виден, с отметкой «уходит» (решение владельца
+    # 03.12.2026), но в счётчик вкладки не входит.
+    new_items: list[dict] = []
+    page = 1
+    while True:
+        body = (
+            await admin_client.get("/api/applications", params={"view": "new", "page_size": 100, "page": page})
+        ).json()
+        new_items += body["items"]
+        if len(new_items) >= body["total"]:
+            break
+        page += 1
+    by_id = {item["id"]: item for item in new_items}
+    assert by_id[str(waiting_id)]["new_linger_until"] is None
+    assert by_id[str(frozen_id)]["new_linger_until"] is not None
+    staying = [item for item in new_items if item["new_linger_until"] is None]
+    assert (await admin_client.get("/api/applications/quick-counts")).json()["new"] == len(staying)
     assert (await admin_client.get("/api/applications", params={"view": "bogus"})).status_code == 422
 
 

@@ -450,10 +450,14 @@ export function ApplicationDetailPage() {
           ))}
         </div>
 
-        {(verdictReason || (operatorFinal && lastOverride?.comment) || latestDecision?.freeze) && (
+        {(verdictReason || operatorFinal || latestDecision?.freeze) && (
           <div className="ah__verdict">
-            {operatorFinal && lastOverride?.comment && (
-              <p className="pf-verdict__reason">Оператор: {lastOverride.comment}</p>
+            {/* Итог оператора приходит из CRM (вход /status или конфликт записи
+                статуса) — подпись статуса CRM, иначе одно слово. */}
+            {operatorFinal && (
+              <p className="pf-verdict__reason">
+                Решение CRM: {lastOverride?.comment || (operatorFinal === "approve" ? "одобрено" : "отказ")}
+              </p>
             )}
             {verdictReason && <p className="pf-verdict__reason">{verdictReason}</p>}
             {latestDecision?.freeze && (
