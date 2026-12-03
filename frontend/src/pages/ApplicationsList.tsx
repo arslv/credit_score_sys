@@ -39,8 +39,8 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
 }
 
 // Статус в списке (решение владельца 03.12.2026): CRM решила — показываем
-// только её решение. Исключение: у нас серая зона, а CRM одобрила — наш
-// статус, а под ним «CRM: одобрено». Отказ CRM и совпавшие решения — только
+// только её решение. Исключение: мы одобрили или дали серую зону, а CRM
+// решила иначе — наш статус, а под ним «CRM: …». Совпавшие решения — только
 // CRM. Подсказок «что сделать» в списке нет совсем — только статус.
 type Tone = ReturnType<typeof statusTone>;
 
@@ -54,8 +54,12 @@ function statusView(status: string, crmDecision: string | null | undefined): {
     return { tone: ours, label: applicationStatusLabel(status), crmLine: null };
   }
   const crmTone: Tone = crmDecision === "approve" ? "approve" : "reject";
-  if (crmDecision === "approve" && status === "gray_zone") {
-    return { tone: ours, label: applicationStatusLabel(status), crmLine: "CRM: одобрено" };
+  if ((status === "approved" || status === "gray_zone") && ours !== crmTone) {
+    return {
+      tone: ours,
+      label: applicationStatusLabel(status),
+      crmLine: crmDecision === "approve" ? "CRM: одобрено" : "CRM: отказ",
+    };
   }
   return { tone: crmTone, label: crmDecision === "approve" ? "Одобрено в CRM" : "Отказ в CRM", crmLine: null };
 }
