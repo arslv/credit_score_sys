@@ -7602,11 +7602,12 @@ mark {
   gap: var(--space-2);
 }
 
-/* Решение CRM — итог: прямоугольная плашка с заливкой и значком, не похожа
-   на круглую метку нашего статуса. */
+/* Решение CRM — итог: прямоугольная плашка с мягким фоном и значком
+   (наш статус — круглая метка), без кричащей заливки. */
 .crm-verdict {
   display: inline-flex;
   align-items: stretch;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   overflow: hidden;
   font-size: var(--font-xs);
@@ -7618,27 +7619,23 @@ mark {
 .crm-verdict__src {
   display: inline-flex;
   align-items: center;
-  padding: 5px 6px;
+  padding: 4px 6px;
   font-size: 10px;
   letter-spacing: 0.06em;
   color: var(--color-text-muted);
-  background: var(--color-subtle);
-  border: 1px solid var(--color-border);
-  border-right: 0;
-  border-radius: 6px 0 0 6px;
+  border-right: 1px solid var(--color-border);
 }
 
 .crm-verdict__text {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 9px 5px 7px;
-  color: var(--color-surface);
+  padding: 4px 8px 4px 6px;
 }
 
 .crm-verdict__text svg {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -7646,23 +7643,34 @@ mark {
   stroke-linejoin: round;
 }
 
-.crm-verdict--approve .crm-verdict__text { background: var(--status-ok); }
-.crm-verdict--reject .crm-verdict__text { background: var(--status-bad); }
+.crm-verdict--approve { border-color: var(--status-ok-line); }
+.crm-verdict--approve .crm-verdict__src { border-right-color: var(--status-ok-line); }
+.crm-verdict--approve .crm-verdict__text { background: var(--status-ok-soft); color: var(--status-ok); }
+.crm-verdict--reject { border-color: var(--status-bad-line); }
+.crm-verdict--reject .crm-verdict__src { border-right-color: var(--status-bad-line); }
+.crm-verdict--reject .crm-verdict__text { background: var(--status-bad-soft); color: var(--status-bad); }
 
-/* Наше решение под плашкой CRM — второстепенное: строка без рамки. */
+/* Наше решение под плашкой CRM: обычный текст с точкой, подпись «Наше:»
+   приглушена. */
 .status-ours {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding-left: 2px;
-  font-size: 11px;
-  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  font-weight: 500;
+  color: var(--color-text);
   white-space: nowrap;
 }
 
+.status-ours__label {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
 .status-ours__dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--status-neutral);
 }

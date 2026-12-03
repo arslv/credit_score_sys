@@ -41,7 +41,7 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
 // Статус в списке (решение владельца 03.12.2026). Два разных по смыслу
 // решения — два разных вида: решение CRM (итог) — прямоугольная плашка
 // «CRM | ✕ Отказ», наше — круглая метка с точкой (под плашкой CRM —
-// приглушённая строка «Наше: …»). Сверху всегда итог:
+// строка «Наше: …»). Сверху всегда итог:
 // решила CRM — её плашка; не решила — наш статус. Наше под плашкой CRM —
 // только если мы одобрили или дали серую зону, а CRM решила иначе.
 // Подсказок «что сделать» в списке нет.
@@ -348,7 +348,7 @@ export function ApplicationsListPage() {
                     {shown.crm && shown.ours && (
                       <span className="status-ours" title="Решение нашей системы — CRM решила иначе">
                         <span className={`status-ours__dot status-ours__dot--${shown.ours.tone}`} aria-hidden="true" />
-                        Наше: {shown.ours.label.toLowerCase()}
+                        <span className="status-ours__label">Наше:</span> {shown.ours.label.toLowerCase()}
                       </span>
                     )}
                     {!item.crm_decision && item.has_override && item.override_matches_system === false && (
