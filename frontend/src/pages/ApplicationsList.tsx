@@ -38,30 +38,42 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
   return "progress";
 }
 
-// Статус в списке (решение владельца 03.12.2026): CRM решила — показываем
-// только её решение. Исключение: мы одобрили или дали серую зону, а CRM
-// решила иначе — наш статус, а под ним «CRM: …». Совпавшие решения — только
-// CRM. Подсказок «что сделать» в списке нет совсем — только статус.
+// Статус в списке (решение владельца 03.12.2026). Два разных по смыслу
+// решения — два разных вида: решение CRM (итог) — прямоугольная плашка
+// «CRM | ✕ Отказ», наше — круглая метка с точкой (под плашкой CRM —
+// приглушённая строка «Наше: …»). Сверху всегда итог:
+// решила CRM — её плашка; не решила — наш статус. Наше под плашкой CRM —
+// только если мы одобрили или дали серую зону, а CRM решила иначе.
+// Подсказок «что сделать» в списке нет.
 type Tone = ReturnType<typeof statusTone>;
+type CrmDecision = "approve" | "reject";
 
 function statusView(status: string, crmDecision: string | null | undefined): {
-  tone: Tone;
-  label: string;
-  crmLine: string | null;
+  stripe: Tone;
+  crm: CrmDecision | null;
+  ours: { tone: Tone; label: string } | null;
 } {
-  const ours = statusTone(status);
+  const ours = { tone: statusTone(status), label: applicationStatusLabel(status) };
   if (crmDecision !== "approve" && crmDecision !== "reject") {
-    return { tone: ours, label: applicationStatusLabel(status), crmLine: null };
+    return { stripe: ours.tone, crm: null, ours };
   }
-  const crmTone: Tone = crmDecision === "approve" ? "approve" : "reject";
-  if ((status === "approved" || status === "gray_zone") && ours !== crmTone) {
-    return {
-      tone: ours,
-      label: applicationStatusLabel(status),
-      crmLine: crmDecision === "approve" ? "CRM: одобрено" : "CRM: отказ",
-    };
-  }
-  return { tone: crmTone, label: crmDecision === "approve" ? "Одобрено в CRM" : "Отказ в CRM", crmLine: null };
+  const differs = (status === "approved" || status === "gray_zone") && ours.tone !== crmDecision;
+  return { stripe: crmDecision, crm: crmDecision, ours: differs ? ours : null };
+}
+
+function CrmVerdict({ decision }: { decision: CrmDecision }) {
+  const approve = decision === "approve";
+  return (
+    <span className={`crm-verdict crm-verdict--${decision}`} title={approve ? "Решение CRM: одобрено" : "Решение CRM: отказ"}>
+      <span className="crm-verdict__src">CRM</span>
+      <span className="crm-verdict__text">
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          {approve ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M3 3l6 6M9 3l-6 6" />}
+        </svg>
+        {approve ? "Одобрено" : "Отказ"}
+      </span>
+    </span>
+  );
 }
 
 interface Filters {
@@ -109,7 +121,7 @@ export function ApplicationsListPage() {
   // которой CRM только что решила, там ещё полчаса, бледная, и уходит без
   // перезагрузки.
   const refetchInterval = view === "new" ? 60_000 : false;
-  const now = useNow(view === "new" ? 30_000 : null);
+  const now = useNow(view === "new" ? 15_000 : null);
 
   const countsQuery = useQuery({
     refetchInterval,
@@ -292,7 +304,7 @@ export function ApplicationsListPage() {
               return (
               <tr
                 key={item.id}
-                className={`crm-row crm-row--${shown.tone}${leaving ? " crm-row--leaving" : ""}`}
+                className={`crm-row crm-row--${shown.stripe}${leaving ? " crm-row--leaving" : ""}`}
                 onClick={(e) => openRow(e, item.id)}
               >
                 <td className="cell-id" title={`Заявка №${item.number}`}>
@@ -322,25 +334,29 @@ export function ApplicationsListPage() {
                   {item.decided_at ? formatShortDateTime(item.decided_at) : "—"}
                 </td>
                 <td className="cell-status">
-                  <span className={`status-pill status-pill--${shown.tone}`}>{shown.label}</span>
-                  {leaving && (
-                    <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
-                  )}
-                  {item.crm_decision ? (
-                    shown.crmLine && (
-                      <span className="cell-status__sub">
-                        <span className={`action-dot action-dot--crm-${item.crm_decision}`} aria-hidden="true" />
-                        {shown.crmLine}
+                  <div className="status-stack">
+                    <div className="status-stack__main">
+                      {shown.crm ? (
+                        <CrmVerdict decision={shown.crm} />
+                      ) : (
+                        <span className={`status-pill status-pill--${shown.ours!.tone}`}>{shown.ours!.label}</span>
+                      )}
+                      {leaving && (
+                        <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
+                      )}
+                    </div>
+                    {shown.crm && shown.ours && (
+                      <span className="status-ours" title="Решение нашей системы — CRM решила иначе">
+                        <span className={`status-ours__dot status-ours__dot--${shown.ours.tone}`} aria-hidden="true" />
+                        Наше: {shown.ours.label.toLowerCase()}
                       </span>
-                    )
-                  ) : (
-                    item.has_override &&
-                    item.override_matches_system === false && (
+                    )}
+                    {!item.crm_decision && item.has_override && item.override_matches_system === false && (
                       <span className="cell-status__sub" title="Итог оператора не совпадает с последним решением системы">
                         Оператор изменил статус
                       </span>
-                    )
-                  )}
+                    )}
+                  </div>
                 </td>
                 <td className="cell-menu">
                   <RowMenu
@@ -378,27 +394,42 @@ function useNow(ms: number | null): number {
   return now;
 }
 
-// Кольцо-таймер у заявки, которая скоро уйдёт из «Новых» (итог уже есть):
-// убывает от полного до нуля. Без текста — решение владельца 03.12.2026.
+// Кольцо-таймер у заявки, которая скоро уйдёт из «Не решены» (итог уже
+// есть): плавно убывает до нуля, внутри — сколько минут осталось.
 function LeaveTimer({ since, until, now }: { since: string; until: string; now: number }) {
   const start = new Date(since).getTime();
   const end = new Date(until).getTime();
-  const left = end > start ? Math.min(1, Math.max(0, (end - now) / (end - start))) : 0;
-  const r = 5;
+  const total = Math.max(1, end - start);
+  const elapsed = Math.min(total, Math.max(0, now - start));
+  const minutesLeft = Math.max(0, Math.ceil((end - now) / 60_000));
+  const r = 9;
   const length = 2 * Math.PI * r;
+  const hint = minutesLeft <= 1 ? "Уйдёт в «Решены» меньше чем через минуту" : `Уйдёт в «Решены» через ${minutesLeft} мин`;
   return (
-    <svg className="leave-timer" viewBox="0 0 14 14" aria-hidden="true">
-      <circle className="leave-timer__track" cx="7" cy="7" r={r} />
-      <circle
-        className="leave-timer__left"
-        cx="7"
-        cy="7"
-        r={r}
-        strokeDasharray={length}
-        strokeDashoffset={length * (1 - left)}
-        transform="rotate(-90 7 7)"
-      />
-    </svg>
+    <span
+      className={`leave-timer${minutesLeft <= 2 ? " leave-timer--soon" : ""}`}
+      title={hint}
+      aria-label={hint}
+      role="img"
+    >
+      <svg viewBox="0 0 22 22" aria-hidden="true">
+        <circle className="leave-timer__track" cx="11" cy="11" r={r} />
+        <circle
+          className="leave-timer__left"
+          cx="11"
+          cy="11"
+          r={r}
+          transform="rotate(-90 11 11)"
+          style={{
+            strokeDasharray: length,
+            ["--ring" as string]: `${length}`,
+            animationDuration: `${total}ms`,
+            animationDelay: `-${elapsed}ms`,
+          }}
+        />
+      </svg>
+      <span className="leave-timer__num" aria-hidden="true">{minutesLeft}</span>
+    </span>
   );
 }
 
