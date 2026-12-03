@@ -1223,6 +1223,11 @@ export interface components {
              * @default 1
              */
             anket_count: number;
+            /**
+             * Application Count
+             * @default 1
+             */
+            application_count: number;
             /** Decided At */
             decided_at?: string | null;
             /** Crm Decision */

@@ -287,7 +287,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^(action|new|gray|today|all)$",
+              "pattern": "^(action|new|decided|gray|today|all)$",
               "default": "all",
               "title": "View"
             }
@@ -3571,6 +3571,11 @@
           "anket_count": {
             "type": "integer",
             "title": "Anket Count",
+            "default": 1
+          },
+          "application_count": {
+            "type": "integer",
+            "title": "Application Count",
             "default": 1
           },
           "decided_at": {

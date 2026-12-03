@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import { DeleteApplicationDialog } from "../components/DeleteApplication";
 import { useAuth } from "../auth/AuthProvider";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Pagination, SearchInput, useDebounced } from "../components/ui";
-import { formatAmount, formatDateTime, formatElapsed, formatShortDateTime } from "../lib/format";
+import { formatAmount, formatDateTime, formatShortDateTime } from "../lib/format";
 import { applicationStatusLabel } from "../lib/labels";
 
 const PAGE_SIZE = 25;
@@ -36,6 +36,28 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
   if (status === "rejected_a" || status === "rejected_b" || status === "expired") return "reject";
   if (status === "gray_zone") return "gray";
   return "progress";
+}
+
+// Статус в списке (решение владельца 03.12.2026): CRM решила — показываем
+// только её решение. Исключение: у нас серая зона, а CRM одобрила — наш
+// статус, а под ним «CRM: одобрено». Отказ CRM и совпавшие решения — только
+// CRM. Подсказок «что сделать» в списке нет совсем — только статус.
+type Tone = ReturnType<typeof statusTone>;
+
+function statusView(status: string, crmDecision: string | null | undefined): {
+  tone: Tone;
+  label: string;
+  crmLine: string | null;
+} {
+  const ours = statusTone(status);
+  if (crmDecision !== "approve" && crmDecision !== "reject") {
+    return { tone: ours, label: applicationStatusLabel(status), crmLine: null };
+  }
+  const crmTone: Tone = crmDecision === "approve" ? "approve" : "reject";
+  if (crmDecision === "approve" && status === "gray_zone") {
+    return { tone: ours, label: applicationStatusLabel(status), crmLine: "CRM: одобрено" };
+  }
+  return { tone: crmTone, label: crmDecision === "approve" ? "Одобрено в CRM" : "Отказ в CRM", crmLine: null };
 }
 
 interface Filters {
@@ -139,7 +161,7 @@ export function ApplicationsListPage() {
     { key: "goods", title: "Продукт" },
     { key: "term", title: "Срок", num: true },
     { key: "amount", title: "Сумма", num: true },
-    { key: "ankets", title: "Анкет", num: true },
+    { key: "applications", title: "Заявок", num: true },
     { key: "decided", title: "Время принятия" },
     { key: "status", title: "Статус" },
     { key: "menu", title: "Действия" },
@@ -262,10 +284,11 @@ export function ApplicationsListPage() {
           <tbody>
             {query.data.items.map((item) => {
               const leaving = view === "new" && item.new_linger_since && item.new_linger_until ? item : null;
+              const shown = statusView(item.status, item.crm_decision);
               return (
               <tr
                 key={item.id}
-                className={`crm-row crm-row--${statusTone(item.status)}${leaving ? " crm-row--leaving" : ""}`}
+                className={`crm-row crm-row--${shown.tone}${leaving ? " crm-row--leaving" : ""}`}
                 onClick={(e) => openRow(e, item.id)}
               >
                 <td className="cell-id" title={`Заявка №${item.number}`}>
@@ -290,29 +313,22 @@ export function ApplicationsListPage() {
                 {/* До «Рассмотреть» сделки ещё нет (нули-заглушки) — прочерк, не «0 ₽». */}
                 <td className="num">{item.term_months > 0 ? item.term_months : "—"}</td>
                 <td className="num cell-amount">{Number(item.goods_price) > 0 ? `${formatAmount(item.goods_price)} ₽` : "—"}</td>
-                <td className="num">{item.anket_count}</td>
+                <td className="num" title="Сколько заявок у этого человека в системе">{item.application_count}</td>
                 <td className="muted" title={item.decided_at ? formatDateTime(item.decided_at) : undefined}>
                   {item.decided_at ? formatShortDateTime(item.decided_at) : "—"}
                 </td>
                 <td className="cell-status">
-                  <span className={`status-pill status-pill--${statusTone(item.status)}`}>
-                    {applicationStatusLabel(item.status)}
-                  </span>
+                  <span className={`status-pill status-pill--${shown.tone}`}>{shown.label}</span>
                   {leaving && (
                     <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
                   )}
-                  {item.action_text && (
-                    <span className="cell-status__sub">
-                      <span className={`action-dot action-dot--${item.action_kind}`} aria-hidden="true" />
-                      {item.action_text}
-                      {item.waiting_since && <span className="muted"> · {formatElapsed(item.waiting_since)}</span>}
-                    </span>
-                  )}
                   {item.crm_decision ? (
-                    <span className="cell-status__sub">
-                      <span className={`action-dot action-dot--crm-${item.crm_decision}`} aria-hidden="true" />
-                      CRM: {item.crm_decision === "approve" ? "одобрено" : "отказ"}
-                    </span>
+                    shown.crmLine && (
+                      <span className="cell-status__sub">
+                        <span className={`action-dot action-dot--crm-${item.crm_decision}`} aria-hidden="true" />
+                        {shown.crmLine}
+                      </span>
+                    )
                   ) : (
                     item.has_override &&
                     item.override_matches_system === false && (

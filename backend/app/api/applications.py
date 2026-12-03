@@ -164,6 +164,9 @@ class ApplicationListItem(BaseModel):
     # сколько анкет (заявитель + поручители) и когда система приняла решение.
     sales_point: str | None = None
     anket_count: int = 1
+    # Сколько заявок у этого человека в нашей системе (решение владельца
+    # 03.12.2026 — вместо «анкет»); человек не определён — 1.
+    application_count: int = 1
     decided_at: datetime | None = None
     # Итог оператора CRM (approve | reject) после последнего решения системы.
     crm_decision: str | None = None
@@ -667,6 +670,13 @@ async def list_applications(
             )
         ).scalar_one_or_none() or {}
         stage_b_deal = ((snapshot_b.get("stage_b") or {}).get("deal") or {})
+        application_count = 1
+        if application.client_id is not None:
+            application_count = (
+                await session.execute(
+                    select(func.count(Application.id)).where(Application.client_id == application.client_id)
+                )
+            ).scalar_one()
         crm_guarantors = (snapshot_b.get("crm_raw") or {}).get("guarantors")
         guarantors = (
             len(crm_guarantors) if isinstance(crm_guarantors, list)
@@ -690,6 +700,7 @@ async def list_applications(
             waiting_since=entry[2] if entry else None,
             sales_point=stage_b_deal.get("sales_point") or None,
             anket_count=1 + guarantors,
+            application_count=application_count,
             decided_at=latest_decision.created_at if latest_decision else None,
             crm_decision=crm_decision,
             new_linger_since=resolved_at if lingering else None,

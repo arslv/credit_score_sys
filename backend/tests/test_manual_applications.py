@@ -5,6 +5,7 @@ CRM не уходят."""
 
 import json
 import random
+import uuid
 from datetime import date
 
 import pytest
@@ -300,6 +301,41 @@ async def test_list_shows_sales_point_and_anket_count(admin_client, session_fact
     assert item["sales_point"] == "Махачкала, Ленина 1"
     assert item["anket_count"] == 2
     assert item["decided_at"] is None
+
+
+async def test_list_counts_applications_of_same_person(admin_client, session_factory, app_storage, queued, active_ruleset):
+    """Колонка «Заявок» (решение владельца 03.12.2026): сколько заявок у этого
+    человека в системе, а не сколько анкет в одной заявке."""
+    from app.models import Client
+
+    await _as(admin_client, session_factory, "operator")
+    first = await _post(admin_client, _form())
+    assert first.status_code == 201, first.text
+    second = await _post(admin_client, _form())
+    assert second.status_code == 201, second.text
+    lone = await _post(admin_client, _form())
+    assert lone.status_code == 201, lone.text
+
+    async with session_factory() as session:
+        person = Client(
+            last_name="Тестов", first_name="Тест", birth_date=date(1990, 1, 1),
+            passport_series=unique_valid_passport_series(), passport_number="000001", phone="+70000000000",
+        )
+        session.add(person)
+        await session.flush()
+        for created in (first, second):
+            application = await session.get(Application, uuid.UUID(created.json()["id"]))
+            application.client_id = person.id
+        lone_app = await session.get(Application, uuid.UUID(lone.json()["id"]))
+        lone_app.client_id = None
+        await session.commit()
+
+    listed = await admin_client.get("/api/applications", params={"view": "all", "page_size": 100})
+    assert listed.status_code == 200, listed.text
+    counts = {i["id"]: i["application_count"] for i in listed.json()["items"]}
+    assert counts[first.json()["id"]] == 2
+    assert counts[second.json()["id"]] == 2
+    assert counts[lone.json()["id"]] == 1
 
 
 async def test_card_shows_category_chosen_in_form(admin_client, session_factory, app_storage, queued, active_ruleset):
