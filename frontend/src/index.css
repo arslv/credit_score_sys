@@ -7602,55 +7602,24 @@ mark {
   gap: var(--space-2);
 }
 
-/* Решение CRM — итог: прямоугольная плашка с мягким фоном и значком
-   (наш статус — круглая метка), без кричащей заливки. */
-.crm-verdict {
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  overflow: hidden;
-  font-size: var(--font-xs);
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
+/* Решение CRM — окончательное: та же метка статуса, но вместо точки
+   значок ✓ / ✕. */
+.status-pill--final::before { display: none; }
 
-.crm-verdict__src {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 6px;
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: var(--color-text-muted);
-  border-right: 1px solid var(--color-border);
-}
-
-.crm-verdict__text {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px 4px 6px;
-}
-
-.crm-verdict__text svg {
+.status-pill--final svg {
   width: 10px;
   height: 10px;
+  flex-shrink: 0;
   fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.crm-verdict--approve { border-color: var(--status-ok-line); }
-.crm-verdict--approve .crm-verdict__src { border-right-color: var(--status-ok-line); }
-.crm-verdict--approve .crm-verdict__text { background: var(--status-ok-soft); color: var(--status-ok); }
-.crm-verdict--reject { border-color: var(--status-bad-line); }
-.crm-verdict--reject .crm-verdict__src { border-right-color: var(--status-bad-line); }
-.crm-verdict--reject .crm-verdict__text { background: var(--status-bad-soft); color: var(--status-bad); }
+.status-pill--final.status-pill--approve svg { stroke: var(--status-ok); }
+.status-pill--final.status-pill--reject svg { stroke: var(--status-bad); }
 
-/* Наше решение под плашкой CRM: обычный текст с точкой, подпись «Наше:»
+/* Решение скоринга под итогом CRM: текст с точкой, подпись «Скоринг:»
    приглушена. */
 .status-ours {
   display: inline-flex;

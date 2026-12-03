@@ -38,13 +38,10 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
   return "progress";
 }
 
-// Статус в списке (решение владельца 03.12.2026). Два разных по смыслу
-// решения — два разных вида: решение CRM (итог) — прямоугольная плашка
-// «CRM | ✕ Отказ», наше — круглая метка с точкой (под плашкой CRM —
-// строка «Наше: …»). Сверху всегда итог:
-// решила CRM — её плашка; не решила — наш статус. Наше под плашкой CRM —
-// только если мы одобрили или дали серую зону, а CRM решила иначе.
-// Подсказок «что сделать» в списке нет.
+// Статус в списке (решение владельца 03.12.2026). Сверху всегда итог —
+// обычная метка статуса. Решение CRM окончательное: у метки вместо точки
+// значок ✓ / ✕. Если мы одобрили или дали серую зону, а CRM решила иначе —
+// под меткой строка «Скоринг: …». Подсказок «что сделать» в списке нет.
 type Tone = ReturnType<typeof statusTone>;
 type CrmDecision = "approve" | "reject";
 
@@ -64,14 +61,14 @@ function statusView(status: string, crmDecision: string | null | undefined): {
 function CrmVerdict({ decision }: { decision: CrmDecision }) {
   const approve = decision === "approve";
   return (
-    <span className={`crm-verdict crm-verdict--${decision}`} title={approve ? "Решение CRM: одобрено" : "Решение CRM: отказ"}>
-      <span className="crm-verdict__src">CRM</span>
-      <span className="crm-verdict__text">
-        <svg viewBox="0 0 12 12" aria-hidden="true">
-          {approve ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M3 3l6 6M9 3l-6 6" />}
-        </svg>
-        {approve ? "Одобрено" : "Отказ"}
-      </span>
+    <span
+      className={`status-pill status-pill--${decision} status-pill--final`}
+      title={approve ? "Окончательное решение в CRM: одобрено" : "Окончательное решение в CRM: отказ"}
+    >
+      <svg viewBox="0 0 12 12" aria-hidden="true">
+        {approve ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M3.2 3.2l5.6 5.6M8.8 3.2l-5.6 5.6" />}
+      </svg>
+      {approve ? "Одобрено" : "Отказ"}
     </span>
   );
 }
@@ -346,14 +343,9 @@ export function ApplicationsListPage() {
                       )}
                     </div>
                     {shown.crm && shown.ours && (
-                      <span className="status-ours" title="Решение нашей системы — CRM решила иначе">
+                      <span className="status-ours" title="Решение скоринга — в CRM решили иначе">
                         <span className={`status-ours__dot status-ours__dot--${shown.ours.tone}`} aria-hidden="true" />
-                        <span className="status-ours__label">Наше:</span> {shown.ours.label.toLowerCase()}
-                      </span>
-                    )}
-                    {!item.crm_decision && item.has_override && item.override_matches_system === false && (
-                      <span className="cell-status__sub" title="Итог оператора не совпадает с последним решением системы">
-                        Оператор изменил статус
+                        <span className="status-ours__label">Скоринг:</span> {shown.ours.label.toLowerCase()}
                       </span>
                     )}
                   </div>
