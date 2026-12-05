@@ -132,7 +132,51 @@ def _unwrap_jsonp(raw: str) -> dict[str, Any]:
 _RESULTS_TABLE_RE = re.compile(r'<table[^>]*class="[^"]*\blist\b[^"]*"[^>]*>(.*?)</table>', re.S)
 _ROW_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
 _CELL_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
-_AMOUNT_LINE_RE = re.compile(r"^(?P<subject>.+?):\s*(?P<amount>\d[\d\s]*(?:[.,]\d+)?)\s*руб", re.I)
+# «предмет: N руб.»; «руб.» сайт пишет не всегда (05.12.2026: «Исполнительский
+# сбор: 265.07» без валюты — сумма терялась, долг считался нулевым).
+_AMOUNT_LINE_RE = re.compile(
+    r"^(?P<subject>[^:]+?):\s*(?P<amount>\d[\d\s]*(?:[.,]\d+)?)\s*(?:руб\.?|₽)?\s*$", re.I
+)
+# Строка-итог, а не отдельный предмет: «Сумма долга: N», «Общая сумма
+# задолженности: N» (формат 2026: предмет строкой без суммы, итог ниже).
+_TOTAL_SUBJECT_RE = re.compile(r"^(?:общая\s+)?сумма\s+(?:долга|задолженности)", re.I)
+# Остаток долга, который сайт показывает как «Сумма долга», — атрибут кнопки
+# «Оплатить» в колонке «Сервис».
+_DEBT_REST_RE = re.compile(r'debt-rest="(?P<value>\d[\d\s]*(?:[.,]\d+)?)"')
+
+
+def _money(raw: str) -> str:
+    return re.sub(r"\s", "", raw).replace(",", ".")
+
+
+def _debt_rest(cells_html: list[str]) -> str | None:
+    """Остаток долга по производству из колонки «Сервис» (кнопка «Оплатить»)."""
+    if len(cells_html) < 5:
+        return None
+    m = _DEBT_REST_RE.search(cells_html[4])
+    return _money(m.group("value")) if m else None
+
+
+def _subject_items(cell_text: str) -> tuple[list[dict[str, str | None]], str | None]:
+    """Предметы исполнения с суммами и строка-итог из ячейки «Предмет
+    исполнения, сумма непогашенной задолженности». Предмет без суммы
+    (формат «предмет / Общая сумма задолженности: N») — одним предметом с
+    суммой итога."""
+    lines = cell_text.splitlines()
+    items: list[dict[str, str | None]] = []
+    total: str | None = None
+    plain: list[str] = []
+    for line in lines:
+        m = _AMOUNT_LINE_RE.match(line)
+        if not m:
+            plain.append(line)
+        elif _TOTAL_SUBJECT_RE.match(m.group("subject").strip()):
+            total = _money(m.group("amount"))
+        else:
+            items.append({"subject": m.group("subject").strip(), "amount": _money(m.group("amount"))})
+    if not items and (plain or total):
+        items.append({"subject": " ".join(plain) or "Задолженность", "amount": total})
+    return items, total
 
 
 def _cell_text(cell_html: str) -> str:
@@ -153,23 +197,21 @@ def _parse_results_table(table_html: str) -> list[dict[str, Any]]:
     Оконченные производства (колонка 4 заполнена) — не долг, пропускаем."""
     productions: list[dict[str, Any]] = []
     for row in _ROW_RE.findall(table_html):
-        cells = [_cell_text(c) for c in _CELL_RE.findall(row)]
+        cells_html = _CELL_RE.findall(row)
+        cells = [_cell_text(c) for c in cells_html]
         if len(cells) < 6:
             continue  # заголовок (th) или чужая строка
         number = cells[1].splitlines()[0] if cells[1] else ""
         if cells[3]:
             continue  # окончено — дата и основание окончания
-        lines = cells[5].splitlines()
-        matched = [m for m in (_AMOUNT_LINE_RE.match(line) for line in lines) if m]
-        if not matched:
-            productions.append({"subject": cells[5].replace("\n", " "), "amount": "0", "raw": {"number": number}})
-            continue
-        for m in matched:
-            productions.append({
-                "subject": m.group("subject").strip(),
-                "amount": re.sub(r"\s", "", m.group("amount")).replace(",", "."),
-                "raw": {"number": number},
-            })
+        items, _ = _subject_items(cells[5])
+        rest = _debt_rest(cells_html)
+        if not items:
+            items = [{"subject": "Задолженность", "amount": None}]
+        for item in items:
+            # Сумма не указана у предмета — остаток долга с кнопки «Оплатить».
+            amount = item["amount"] if item["amount"] is not None else (rest if len(items) == 1 else None)
+            productions.append({"subject": item["subject"], "amount": amount or "0", "raw": {"number": number}})
     return productions
 
 
@@ -192,23 +234,18 @@ def parse_fssp_details(body_html: str) -> list[dict[str, Any]] | None:
         return None
     details: list[dict[str, Any]] = []
     for row in _ROW_RE.findall(table.group(1)):
-        cells = [_cell_text(c) for c in _CELL_RE.findall(row)]
+        cells_html = _CELL_RE.findall(row)
+        cells = [_cell_text(c) for c in cells_html]
         if len(cells) < 6:
             continue
         head = cells[1].splitlines()[0] if cells[1] else ""
         number_match = _IP_NUMBER_RE.match(head)
         ended_lines = cells[3].splitlines()
-        items = []
-        for line in cells[5].splitlines():
-            m = _AMOUNT_LINE_RE.match(line)
-            if m:
-                items.append({
-                    "subject": m.group("subject").strip(),
-                    "amount": re.sub(r"\s", "", m.group("amount")).replace(",", "."),
-                })
-        if not items and cells[5]:
-            items.append({"subject": cells[5].replace("\n", " "), "amount": None})
+        items, total = _subject_items(cells[5])
+        rest = _debt_rest(cells_html)
         details.append({
+            # Остаток долга — как «Сумма долга» на сайте; у оконченных его нет.
+            "debt_rest": rest or (total if not cells[3] else None),
             "number": number_match.group("number") if number_match else head,
             "date": number_match.group("date") if number_match else None,
             "document": " · ".join(cells[2].splitlines()) or None,

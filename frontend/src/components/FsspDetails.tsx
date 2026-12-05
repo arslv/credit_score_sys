@@ -8,8 +8,8 @@ type Production = components["schemas"]["FsspProductionOut"];
 /**
  * ФССП — производства по найденному: за что долг (предмет и сумма), номер и
  * дата производства, документ-основание, отдел; у оконченных — когда и по
- * какой статье окончено (оплачено, не нашли имущество и т. п.). Свёрнуто:
- * строка-итог, по клику — список.
+ * какой статье окончено (оплачено, не нашли имущество и т. п.). Сверху —
+ * общая сумма долга по действующим; свёрнуто: строка-итог, по клику — список.
  */
 export function FsspDetails({ details }: { details: Production[] }) {
   const [open, setOpen] = useState(false);
@@ -25,8 +25,16 @@ export function FsspDetails({ details }: { details: Production[] }) {
     .filter(Boolean)
     .join(" · ");
 
+  const debt = activeDebt(details);
+
   return (
     <div className="fssp-det">
+      {debt > 0 && (
+        <p className="fssp-det__total">
+          Сумма долга <b>{formatAmount(debt)} ₽</b>
+          {active.length > 1 && <span className="fssp-det__total-note"> · {active.length} производств</span>}
+        </p>
+      )}
       <button type="button" className="btn-link fssp-det__toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {open ? "Скрыть производства" : `Показать производства (${summary})`}
       </button>
@@ -38,6 +46,18 @@ export function FsspDetails({ details }: { details: Production[] }) {
       )}
     </div>
   );
+}
+
+// Остаток долга по действующему производству — как «Сумма долга» на сайте
+// ФССП; нет остатка — сумма предметов исполнения.
+function productionDebt(p: Production): number {
+  if (p.debt_rest != null) return Number(p.debt_rest) || 0;
+  return p.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+}
+
+/** Сумма долга по всем действующим производствам. */
+export function activeDebt(details: Production[]): number {
+  return details.filter((d) => d.status === "active").reduce((sum, d) => sum + productionDebt(d), 0);
 }
 
 function ProductionGroup({ title, items }: { title: string; items: Production[] }) {
@@ -66,6 +86,11 @@ function ProductionRow({ production: p }: { production: Production }) {
           {item.amount != null && <span className="fssp-det__amount">{formatAmount(item.amount)} ₽</span>}
         </div>
       ))}
+      {!end && p.debt_rest != null && (
+        <div className="fssp-det__rest">
+          Сумма долга <b>{formatAmount(p.debt_rest)} ₽</b>
+        </div>
+      )}
       {end && (
         <div className={`fssp-det__end fssp-det__end--${tone}`}>
           Окончено{p.ended_at ? ` ${p.ended_at}` : ""}: {end.label}

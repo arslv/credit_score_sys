@@ -16,6 +16,7 @@ from app.sources.fssp import (
     FsspRateLimitedError,
     FsspSearchError,
     FsspValidationError,
+    parse_fssp_details,
     parse_fssp_result_html,
 )
 
@@ -422,3 +423,48 @@ def test_parse_fssp_details_lists_active_and_ended_with_reason():
     # Решение по-прежнему — только по действующим.
     assert len(parse_fssp_result_html(html)) == len([i for i in active["items"]])
     assert parse_fssp_details("<div>ничего</div>") is None
+
+
+def _live_row(subject_cell: str, pay_cell: str = "", ended: str = "") -> str:
+    return (
+        '<table class="list border table">'
+        "<tr><th>Должник</th></tr>"
+        '<tr><td>ТЕСТОВ</td><td>333333/25/05028-ИП от 29.08.2025</td><td>Постановление</td>'
+        f"<td>{ended}</td><td>{pay_cell}</td><td>{subject_cell}</td><td>Тестовое РОСП</td><td>ТЕСТОВА</td></tr>"
+        "</table>"
+    )
+
+
+def test_amount_without_currency_and_debt_rest_from_pay_button():
+    """05.12.2026: сайт пишет «Исполнительский сбор: 265.07» без «руб.» —
+    сумма терялась и долг считался нулевым. Остаток долга («Сумма долга» на
+    сайте) — атрибут кнопки «Оплатить»."""
+    html = _live_row(
+        "Исполнительский сбор: 265.07",
+        '<div class="pay-wrap"><a debt-rest="265.07" data-ip="333333/25/05028-IP" class="btn-pay"></a></div>',
+    )
+    assert [(p["subject"], p["amount"]) for p in parse_fssp_result_html(html)] == [("Исполнительский сбор", "265.07")]
+    [detail] = parse_fssp_details(html)
+    assert detail["items"] == [{"subject": "Исполнительский сбор", "amount": "265.07"}]
+    assert detail["debt_rest"] == "265.07"
+
+
+def test_subject_without_amount_takes_total_line():
+    """Формат «предмет / Общая сумма задолженности: N руб.» — один предмет с
+    суммой итога; «Сумма долга» — итог, а не отдельный предмет."""
+    html = _live_row("Задолженность по кредитным платежам (кроме ипотеки)<br /><br />Общая сумма задолженности: 398193.67 руб.")
+    assert [(p["subject"], p["amount"]) for p in parse_fssp_result_html(html)] == [
+        ("Задолженность по кредитным платежам (кроме ипотеки)", "398193.67"),
+    ]
+    [detail] = parse_fssp_details(html)
+    assert detail["debt_rest"] == "398193.67"
+
+    html = _live_row("Исполнительский сбор<br />Сумма долга: 760.01 руб.<br /><br />Исполнительский сбор: 760.01 руб.")
+    assert [(p["subject"], p["amount"]) for p in parse_fssp_result_html(html)] == [("Исполнительский сбор", "760.01")]
+
+
+def test_ended_production_has_no_debt_rest():
+    html = _live_row("Штраф ГИБДД: 500 руб.", ended="15.06.2023<br>ст. 47 ч. 1 п. 1")
+    [detail] = parse_fssp_details(html)
+    assert detail["status"] == "ended"
+    assert detail["debt_rest"] is None

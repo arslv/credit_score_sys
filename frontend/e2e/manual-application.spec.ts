@@ -32,13 +32,15 @@ test("оператор заводит заявку вручную с фото п
   await page.getByRole("button", { name: "Создать заявку" }).click();
 
   await expect(page).toHaveURL(/\/applications\/[0-9a-f-]{36}$/);
-  // Источник — в строке под именем; продукт — два ряда (что продаём, деньги).
+  // Источник — в строке под именем; условия сделки — карточкой рядом с
+  // проверками (05.12.2026): сумма в рассрочку крупно, ниже — строки.
   await expect(page.locator(".ah__meta")).toContainText("заведена вручную");
-  const facts = page.locator(".ah__product");
-  await expect(facts.locator(".ah__pf", { hasText: "Партнёр" })).toContainText("Мах Город");
-  await expect(facts.locator(".ah__pf", { hasText: "Точка продаж" })).toContainText("Махачкала");
-  await expect(facts.locator(".ah__pf", { hasText: "Стоимость" })).toContainText(/54\s000/);
-  await expect(facts.locator(".ah__pf", { hasText: "Ежемесячно" })).toContainText(/5\s400/);
+  const deal = page.locator(".deal-card");
+  await expect(deal.locator(".deal-card__terms")).toContainText("на 10 мес.");
+  await expect(deal.locator(".deal-card__row", { hasText: "Партнёр" })).toContainText("Мах Город");
+  await expect(deal.locator(".deal-card__row", { hasText: "Точка продаж" })).toContainText("Махачкала");
+  await expect(deal.locator(".deal-card__row", { hasText: "Стоимость" })).toContainText(/54\s000/);
+  await expect(deal.locator(".deal-card__row", { hasText: "Ежемесячно" })).toContainText(/5\s400/);
 });
 
 test("наблюдатель не видит кнопку «Новая заявка»", async ({ page }) => {

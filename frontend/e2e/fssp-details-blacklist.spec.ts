@@ -54,7 +54,10 @@ test("проверки бюро: розыск — в «Перечнях», су�
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto(`/applications/${seed.application.id}`);
 
-  const lists = page.locator(".chk__area--lists");
+  // «Перечни» — раздел карточки «Паспорт, перечни, налоговая»; раскрываем, если свёрнут.
+  const lists = page.locator(".chk__area--ids");
+  const listsHead = lists.locator(".chk__acc-head", { hasText: "Перечни" });
+  if ((await listsHead.getAttribute("aria-expanded")) !== "true") await listsHead.click();
   await expect(lists.locator(".chk__row", { hasText: "Розыск МВД" })).toContainText("в розыске МВД не числится");
   const debts = page.locator(".chk__area--debts");
   await expect(debts.locator(".chk__row", { hasText: "Суды общей юрисдикции" })).toContainText("дел в судах: 2");

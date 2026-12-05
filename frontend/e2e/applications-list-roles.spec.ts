@@ -6,7 +6,7 @@ import { loadSeed } from "./fixtures";
 import { login } from "./login";
 
 const CRM_COLUMNS = [
-  "id", "Точка продаж", "Клиент", "Продукт", "Срок", "Сумма", "Заявок", "Время принятия", "Статус", "Действия",
+  "id", "Точка продаж", "Клиент", "Продукт", "Срок", "Сумма", "Заявок", "Время принятия", "Скоринг", "CRM", "Действия",
 ];
 
 test("оператор: очередь грузится, колонки как в CRM", async ({ page }) => {
@@ -27,7 +27,7 @@ test("наблюдатель: список тот же", async ({ page }) => {
   await page.goto("/applications");
 
   await expect(page.getByRole("table")).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole("columnheader", { name: "Статус" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Скоринг" })).toBeVisible();
 });
 
 test("администратор: под статусом нет подсказок «что сделать»; меню «⋮» открывает заявку", async ({ page }) => {
@@ -39,7 +39,7 @@ test("администратор: под статусом нет подсказ�
   await expect(page.getByRole("table")).toBeVisible({ timeout: 10_000 });
   const firstRow = page.locator("tbody tr").first();
   // В списке только статус (решение владельца 03.12.2026) — без «Запросить КИ · 1 ч».
-  await expect(firstRow.locator(".status-pill")).toBeVisible();
+  await expect(firstRow.locator(".cell-status .status-pill")).toBeVisible();
   await expect(firstRow.locator(".action-dot")).toHaveCount(0);
 
   await firstRow.getByRole("button", { name: "Действия с заявкой" }).click();

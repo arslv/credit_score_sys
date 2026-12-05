@@ -341,27 +341,53 @@ export function ApplicationDetailPage() {
         : null;
   // «|| 0» — без «−0 ₽» после округления.
   const rub = (v: number) => `${formatAmount(Math.round(v) || 0)} ₽`;
-  // Два ровных ряда по шесть клеток (по отзыву 23.11.2026: в одну строку
-  // двенадцать клеток обрезались): что продаём — и деньги. Пустое — «—»,
-  // чтобы ряды не съезжали; ряд «что» без единого значения не показываем.
-  type Fact = { label: string; value: string; wide?: boolean };
-  const productInfo: Fact[] = [
-    { label: "Наименование", value: app.goods_name && app.goods_name !== "—" ? app.goods_name : "", wide: true },
-    { label: "Тип продукта", value: dealText("product_type") },
-    { label: "Категория", value: app.goods_category ?? "" },
-    { label: "Партнёр", value: dealText("partner") },
-    { label: "Точка продаж", value: dealText("sales_point") },
-  ];
-  const productMoney: Fact[] = [
-    { label: "Цена", value: price > 0 ? rub(price) : "" },
+  // Условия сделки — карточкой рядом с проверками (решение владельца
+  // 05.12.2026): сразу видно, что берёт человек, сколько в рассрочку, на какой
+  // срок и платёж. Пустые строки не показываем.
+  const goodsName = app.goods_name && app.goods_name !== "—" ? app.goods_name : "";
+  const goodsKind = [app.goods_category ?? "", dealText("product_type")].filter(Boolean).join(" · ");
+  const financed = price > 0 ? (totalCost ?? price) - down : null;
+  const dealLines: { label: string; value: string }[] = [
+    { label: "Цена товара", value: price > 0 ? rub(price) : "" },
     { label: "Первый взнос", value: price > 0 ? rub(down) : "" },
     // Наценка не бывает меньше нуля (платёж по тарифу округлён).
     { label: "Наценка", value: totalCost != null && price > 0 ? rub(Math.max(0, totalCost - price)) : "" },
     { label: "Стоимость", value: totalCost != null ? rub(totalCost) : "" },
     { label: "Ежемесячно", value: monthly != null ? rub(monthly) : "" },
-    { label: "Срок", value: app.term_months > 0 ? `${app.term_months} мес.` : "" },
-  ];
-  const productRows = [productInfo, productMoney].filter((row) => row.some((f) => f.value));
+    { label: "Партнёр", value: dealText("partner") },
+    { label: "Точка продаж", value: dealText("sales_point") },
+  ].filter((row) => row.value);
+  const dealCard = (
+    <section className="chk__group deal-card chk__area--deal" aria-label="Условия сделки">
+      <header className="chk__group-head">
+        <h3 className="chk__group-title">Условия сделки</h3>
+      </header>
+      <p className="deal-card__goods">{goodsName || "Товар не указан"}</p>
+      {goodsKind && <p className="deal-card__kind">{goodsKind}</p>}
+      <div className="deal-card__main">
+        <span className="deal-card__sum">{financed != null ? rub(Math.max(0, financed)) : "—"}</span>
+        <span className="deal-card__terms">
+          в рассрочку{app.term_months > 0 ? ` на ${app.term_months} мес.` : ""}
+          {monthly != null && (
+            <>
+              {" · "}
+              <b>{rub(monthly)}</b> в месяц
+            </>
+          )}
+        </span>
+      </div>
+      {dealLines.length > 0 && (
+        <dl className="deal-card__rows">
+          {dealLines.map((row) => (
+            <div key={row.label} className="deal-card__row">
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
 
   // Редизайн 16.11.2026 (решение владельца): сверху — кто клиент и решение
   // с причиной (одно место), кнопки. Ниже — кредитная история, ручные
@@ -452,24 +478,6 @@ export function ApplicationDetailPage() {
           )}
         </div>
 
-        {/* Продукт — как в карточке CRM (решение владельца 23.11.2026): что, за
-            сколько и на каких условиях. Наценка, платёж и стоимость — из анкеты
-            или из платежа решения. */}
-        <div className="ah__product">
-          {productRows.map((row, i) => (
-            <dl key={i} className="ah__product-row">
-              {row.map((f) => (
-                <div key={f.label} className={f.wide ? "ah__pf ah__pf--wide" : "ah__pf"}>
-                  <dt>{f.label}</dt>
-                  <dd className={f.value ? undefined : "ah__pf-empty"}>
-                    {f.value || "—"}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ))}
-        </div>
-
         {(verdictReason || operatorFinal || latestDecision?.freeze) && (
           <div className="ah__verdict">
             {/* Итог оператора приходит из CRM (вход /status или конфликт записи
@@ -515,6 +523,7 @@ export function ApplicationDetailPage() {
         }
         rowActions={rowActions}
         prior={priorChecks}
+        deal={dealCard}
       />
 
       {/* Место под ответ ИИ по заявке — модуль в разработке (решение владельца 16.11.2026). */}

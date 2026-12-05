@@ -2025,6 +2025,8 @@ export interface components {
             items: components["schemas"]["FsspProductionItemOut"][];
             /** Department */
             department: string | null;
+            /** Debt Rest */
+            debt_rest?: string | null;
         };
         /** FsspRegionOut */
         FsspRegionOut: {

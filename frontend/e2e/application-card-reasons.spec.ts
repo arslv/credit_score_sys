@@ -194,8 +194,12 @@ test("карточка без стадий, ряда цифр и хода зая
   // «Проверки» — всё проверенное на одном экране, по группам.
   const checks = page.locator(".chk");
   await expect(checks.getByRole("heading", { name: "Проверки", exact: true })).toBeVisible();
-  for (const group of ["Паспорт", "Перечни", "Налоговая", "Долги и банкротство", "Кредитная история"]) {
+  for (const group of ["Паспорт, перечни, налоговая", "Долги и банкротство", "Кредитная история", "Условия сделки"]) {
     await expect(checks.getByRole("heading", { name: group, exact: true })).toBeVisible();
+  }
+  // Паспорт, перечни и налоговая — одной карточкой, разделы раскрываются на месте (05.12.2026).
+  for (const part of ["Паспорт", "Перечни", "Налоговая"]) {
+    await expect(checks.locator(".chk__acc-head", { hasText: part })).toBeVisible();
   }
   // Ручные проверки — кнопками прямо в «Долгах и банкротстве», без отдельного блока.
   await expect(page.getByRole("heading", { name: "Ручные проверки", exact: true })).toHaveCount(0);

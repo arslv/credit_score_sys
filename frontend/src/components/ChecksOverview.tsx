@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { components } from "../api/schema";
 import { formatAmount, formatDate, formatDateTime } from "../lib/format";
 import { CreditDetails } from "./CreditDetails";
 import { CourtDetails } from "./CourtDetails";
-import { BureauFsspDetails, FsspDetails } from "./FsspDetails";
+import { activeDebt, BureauFsspDetails, FsspDetails } from "./FsspDetails";
 import { checkResultLabel, fsspEndReason, passportCheckLabel, passportCheckStatusLabel, sourceMeta } from "../lib/labels";
 
 type CheckRow = components["schemas"]["CheckOut"];
@@ -104,8 +104,12 @@ const BUREAU_GROUP: Record<string, string> = {
 function siteLine(c: SiteCheck): Line {
   const line = fsspEndedLine(c) ?? { value: checkResultLabel(c.source, c.status), tone: checkTone(c.status) };
   if (c.source !== "fssp") return line;
-  const total = (c.parsed as { fssp_total_amount?: number } | null)?.fssp_total_amount;
-  if (c.status === "hit" && typeof total === "number" && total > 0) {
+  // Сумма — из решения; у проверок до 05.12.2026 она могла потеряться (сайт
+  // писал сумму без «руб.») — тогда по производствам из сохранённого ответа.
+  const parsedTotal = (c.parsed as { fssp_total_amount?: number } | null)?.fssp_total_amount;
+  const total =
+    typeof parsedTotal === "number" && parsedTotal > 0 ? parsedTotal : c.fssp_details ? activeDebt(c.fssp_details) : 0;
+  if (c.status === "hit" && total > 0) {
     line.value = `${line.value} · ${formatAmount(total)} ₽`;
   }
   if (c.fssp_details && c.fssp_details.length > 0) line.details = <FsspDetails details={c.fssp_details} />;
@@ -183,6 +187,7 @@ export function ChecksOverview({
   bkiAction = null,
   rowActions = {},
   prior = [],
+  deal = null,
 }: {
   passport: PassportCheck[];
   checks: CheckRow[];
@@ -199,6 +204,8 @@ export function ChecksOverview({
   rowActions?: Record<string, ReactNode>;
   /** Ручные проверки человека из его прошлых заявок — пока в этой их не прошли. */
   prior?: PriorCheck[];
+  /** Условия сделки — третья колонка рядом с проверками. */
+  deal?: ReactNode;
 }) {
   // МВД (отменённый реестр) не показываем — паспорт ниже по пунктам.
   const current = latest(
@@ -344,20 +351,22 @@ export function ChecksOverview({
         </div>
       </header>
 
-      {/* Три независимые колонки (26.11.2026): карточка идёт сразу под
-          соседней по колонке — высокие «Перечни» или «Паспорт» больше не
-          растягивают кредитную историю; нижняя карточка колонки добирает
-          высоту, низ ровный. На узком экране — прежняя сетка (index.css). */}
+      {/* Три колонки (решение владельца 05.12.2026): кредитная история и
+          долги; паспорт, перечни и налоговая — одной карточкой с разделами,
+          которые раскрываются на месте; условия сделки. На узком экране —
+          сетка из index.css. */}
       <div className="chk__grid">
         <div className="chk__col">
           <BkiTile result={bki} tone={bkiTone} action={bkiAction} />
           {card("Долги и банкротство")}
         </div>
-        <div className="chk__col">{card("Паспорт")}</div>
         <div className="chk__col">
-          {card("Перечни")}
-          {card("Налоговая")}
+          <CombinedCard
+            sections={COMBINED.map((title) => byTitle.get(title)).filter((x): x is { title: string; rows: Row[] } => !!x)}
+            actions={rowActions}
+          />
         </div>
+        {deal && <div className="chk__col">{deal}</div>}
         {sections
           .filter((section) => !PLACED.has(section.title))
           .map((section) => (
@@ -370,18 +379,23 @@ export function ChecksOverview({
 
 const PLACED = new Set(["Паспорт", "Перечни", "Налоговая", "Долги и банкротство"]);
 
-function GroupCard({ title, rows, actions }: { title: string; rows: Row[]; actions: Record<string, ReactNode> }) {
-  const rowTones = rows.map((r) => worst(r.lines.map((l) => l.tone)));
+// Паспорт, перечни и налоговая — одной карточкой (решение владельца 05.12.2026).
+const COMBINED = ["Паспорт", "Перечни", "Налоговая"];
+
+type Stat = { tone: Tone; text: string };
+
+function groupStat(rows: Row[], rowTones: Tone[]): Stat {
   const bad = rowTones.filter((t) => t === "bad").length;
   const warn = rowTones.filter((t) => t === "warn").length;
   const ok = rowTones.filter((t) => t === "ok").length;
-  const stat =
-    bad > 0
-      ? { tone: "bad" as Tone, text: `${bad} ${TONE_TEXT.bad(bad)}` }
-      : warn > 0
-        ? { tone: "warn" as Tone, text: `${warn} ${TONE_TEXT.warn(warn)}` }
-        : { tone: ok === rows.length && rows.length > 0 ? ("ok" as Tone) : ("none" as Tone), text: `${ok} из ${rows.length}` };
+  if (bad > 0) return { tone: "bad", text: `${bad} ${TONE_TEXT.bad(bad)}` };
+  if (warn > 0) return { tone: "warn", text: `${warn} ${TONE_TEXT.warn(warn)}` };
+  return { tone: ok === rows.length && rows.length > 0 ? "ok" : "none", text: `${ok} из ${rows.length}` };
+}
 
+function GroupCard({ title, rows, actions }: { title: string; rows: Row[]; actions: Record<string, ReactNode> }) {
+  const rowTones = rows.map((r) => worst(r.lines.map((l) => l.tone)));
+  const stat = groupStat(rows, rowTones);
   return (
     <section className={`chk__group chk__group--${stat.tone} chk__area--${AREA[title] ?? "other"}`} aria-label={title}>
       <header className="chk__group-head">
@@ -391,55 +405,124 @@ function GroupCard({ title, rows, actions }: { title: string; rows: Row[]; actio
       {rows.length === 0 ? (
         <p className="chk__empty">ещё не проверялось</p>
       ) : (
-        <ul className="chk__rows">
-          {rows.map((row, i) => {
-            const tone = rowTones[i]!;
-            return (
-              <li key={row.key} className={`chk__row chk__row--${tone}`}>
-                <StatusIcon tone={tone} />
-                <div className="chk__body">
-                  <div className="chk__name" title={row.hint}>
-                    {row.name}
-                    {row.who && <span className="chk__who">{row.who}</span>}
-                  </div>
-                  {!row.quiet &&
-                    row.lines.map((line, j) => [
-                      <div key={j} className={`chk__line chk__line--${line.tone}`}>
-                        {line.bureau ? (
-                          <span className="bki-tag" title="Проверка из отчёта бюро кредитных историй">
-                            БКИ
-                          </span>
-                        ) : line.priorNumber != null ? (
-                          <span className="bki-tag chk__prior-tag" title="Проверка из прошлой заявки этого человека">
-                            №{line.priorNumber}
-                          </span>
-                        ) : (
-                          // Рядом с итогом бюро — подписать и наш: проверка на сайте источника.
-                          row.lines.length > 1 && (
-                            <span className="bki-tag chk__site-tag" title="Наша проверка на сайте источника">
-                              сайт
-                            </span>
-                          )
-                        )}
-                        <span className="chk__value">{line.value}</span>
-                      </div>,
-                      line.details ? (
-                        <div key={`${j}-details`} className="chk__line-details">
-                          {line.details}
-                        </div>
-                      ) : null,
-                    ])}
-                  {row.prior && (
-                    <p className={`chk__prior${row.prior.stale ? " chk__prior--stale" : ""}`}>{row.prior.text}</p>
-                  )}
-                  {actions[row.key] && <div className="chk__action">{actions[row.key]}</div>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <RowList rows={rows} rowTones={rowTones} actions={actions} />
       )}
     </section>
+  );
+}
+
+// Одна карточка с разделами-гармошкой: свёрнуто — строка раздела с итогом;
+// раздел с нарушением или замечанием открыт сразу.
+function CombinedCard({ sections, actions }: { sections: { title: string; rows: Row[] }[]; actions: Record<string, ReactNode> }) {
+  const parts = sections.map((section) => {
+    const rowTones = section.rows.map((r) => worst(r.lines.map((l) => l.tone)));
+    return { ...section, rowTones, stat: groupStat(section.rows, rowTones) };
+  });
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set(parts.filter((p) => p.stat.tone === "bad" || p.stat.tone === "warn").map((p) => p.title)),
+  );
+  const allRows = parts.flatMap((p) => p.rows);
+  const stat = groupStat(allRows, parts.flatMap((p) => p.rowTones));
+  const toggle = (title: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+
+  return (
+    <section className={`chk__group chk__group--${stat.tone} chk__area--ids`} aria-label="Паспорт, перечни, налоговая">
+      <header className="chk__group-head">
+        <h3 className="chk__group-title">Паспорт, перечни, налоговая</h3>
+        {allRows.length > 0 && <span className={`chk__group-stat chk__group-stat--${stat.tone}`}>{stat.text}</span>}
+      </header>
+      <ul className="chk__acc">
+        {parts.map((part) => {
+          const isOpen = open.has(part.title);
+          const issues = part.rows.filter((_, i) => part.rowTones[i] === "bad" || part.rowTones[i] === "warn");
+          const headTone = part.rows.length === 0 ? "none" : worst(part.rowTones);
+          return (
+            <li key={part.title} className={`chk__acc-item${isOpen ? " chk__acc-item--open" : ""}`}>
+              <button type="button" className="chk__acc-head" aria-expanded={isOpen} onClick={() => toggle(part.title)}>
+                <StatusIcon tone={headTone} />
+                <span className="chk__acc-title">
+                  {part.title}
+                  {!isOpen && issues.length > 0 && (
+                    <span className="chk__acc-issues">{issues.map((r) => r.name).join(", ")}</span>
+                  )}
+                </span>
+                <span className={`chk__acc-stat chk__acc-stat--${part.stat.tone}`}>
+                  {part.rows.length > 0 ? part.stat.text : "нет данных"}
+                </span>
+                <svg className="chk__acc-chevron" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M3 4.5 6 7.5l3-3" />
+                </svg>
+              </button>
+              {isOpen && (
+                <div className="chk__acc-body">
+                  {part.rows.length === 0 ? (
+                    <p className="chk__empty">ещё не проверялось</p>
+                  ) : (
+                    <RowList rows={part.rows} rowTones={part.rowTones} actions={actions} />
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function RowList({ rows, rowTones, actions }: { rows: Row[]; rowTones: Tone[]; actions: Record<string, ReactNode> }) {
+  return (
+    <ul className="chk__rows">
+      {rows.map((row, i) => {
+        const tone = rowTones[i]!;
+        return (
+          <li key={row.key} className={`chk__row chk__row--${tone}`}>
+            <StatusIcon tone={tone} />
+            <div className="chk__body">
+              <div className="chk__name" title={row.hint}>
+                {row.name}
+                {row.who && <span className="chk__who">{row.who}</span>}
+              </div>
+              {!row.quiet &&
+                row.lines.map((line, j) => [
+                  <div key={j} className={`chk__line chk__line--${line.tone}`}>
+                    {line.bureau ? (
+                      <span className="bki-tag" title="Проверка из отчёта бюро кредитных историй">
+                        БКИ
+                      </span>
+                    ) : line.priorNumber != null ? (
+                      <span className="bki-tag chk__prior-tag" title="Проверка из прошлой заявки этого человека">
+                        №{line.priorNumber}
+                      </span>
+                    ) : (
+                      // Рядом с итогом бюро — подписать и наш: проверка на сайте источника.
+                      row.lines.length > 1 && (
+                        <span className="bki-tag chk__site-tag" title="Наша проверка на сайте источника">
+                          сайт
+                        </span>
+                      )
+                    )}
+                    <span className="chk__value">{line.value}</span>
+                  </div>,
+                  line.details ? (
+                    <div key={`${j}-details`} className="chk__line-details">
+                      {line.details}
+                    </div>
+                  ) : null,
+                ])}
+              {row.prior && <p className={`chk__prior${row.prior.stale ? " chk__prior--stale" : ""}`}>{row.prior.text}</p>}
+              {actions[row.key] && <div className="chk__action">{actions[row.key]}</div>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

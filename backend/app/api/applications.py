@@ -901,6 +901,8 @@ class FsspProductionOut(BaseModel):
     end_reason: str | None  # статья окончания, например «ст. 47 ч. 1 п. 1»
     items: list[FsspProductionItemOut]
     department: str | None
+    # Остаток долга по производству — «Сумма долга» на сайте ФССП.
+    debt_rest: str | None = None
 
 
 def _fssp_details(check, full_pii: bool) -> list[FsspProductionOut] | None:

@@ -38,25 +38,14 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
   return "progress";
 }
 
-// Статус в списке (решение владельца 03.12.2026). Сверху всегда итог —
-// обычная метка статуса. Решение CRM окончательное: у метки вместо точки
-// значок ✓ / ✕. Если мы одобрили или дали серую зону, а CRM решила иначе —
-// под меткой строка «Скоринг: …». Подсказок «что сделать» в списке нет.
-type Tone = ReturnType<typeof statusTone>;
+// Статус в списке — две колонки (решение владельца 05.12.2026): «Скоринг» —
+// решение нашей системы, «CRM» — окончательное решение в CRM (метка со
+// значком ✓ / ✕). Когда CRM решила, наш статус приглушён: главное — её
+// решение. Подсказок «что сделать» в списке нет.
 type CrmDecision = "approve" | "reject";
 
-function statusView(status: string, crmDecision: string | null | undefined): {
-  stripe: Tone;
-  crm: CrmDecision | null;
-  ours: { tone: Tone; label: string } | null;
-} {
-  const ours = { tone: statusTone(status), label: applicationStatusLabel(status) };
-  if (crmDecision !== "approve" && crmDecision !== "reject") {
-    return { stripe: ours.tone, crm: null, ours };
-  }
-  const differs = (status === "approved" || status === "gray_zone") && ours.tone !== crmDecision;
-  return { stripe: crmDecision, crm: crmDecision, ours: differs ? ours : null };
-}
+const crmDecisionOf = (value: string | null | undefined): CrmDecision | null =>
+  value === "approve" || value === "reject" ? value : null;
 
 function CrmVerdict({ decision }: { decision: CrmDecision }) {
   const approve = decision === "approve";
@@ -176,7 +165,8 @@ export function ApplicationsListPage() {
     { key: "amount", title: "Сумма", num: true },
     { key: "applications", title: "Заявок", num: true },
     { key: "decided", title: "Время принятия" },
-    { key: "status", title: "Статус" },
+    { key: "status", title: "Скоринг" },
+    { key: "crm", title: "CRM" },
     { key: "menu", title: "Действия" },
   ];
   const views = Object.keys(VIEW_LABELS) as View[];
@@ -297,11 +287,11 @@ export function ApplicationsListPage() {
           <tbody>
             {query.data.items.map((item) => {
               const leaving = view === "new" && item.new_linger_since && item.new_linger_until ? item : null;
-              const shown = statusView(item.status, item.crm_decision);
+              const crm = crmDecisionOf(item.crm_decision);
               return (
               <tr
                 key={item.id}
-                className={`crm-row crm-row--${shown.stripe}${leaving ? " crm-row--leaving" : ""}`}
+                className={`crm-row crm-row--${crm ?? statusTone(item.status)}${leaving ? " crm-row--leaving" : ""}`}
                 onClick={(e) => openRow(e, item.id)}
               >
                 <td className="cell-id" title={`Заявка №${item.number}`}>
@@ -331,22 +321,18 @@ export function ApplicationsListPage() {
                   {item.decided_at ? formatShortDateTime(item.decided_at) : "—"}
                 </td>
                 <td className="cell-status">
-                  <div className="status-stack">
-                    <div className="status-stack__main">
-                      {shown.crm ? (
-                        <CrmVerdict decision={shown.crm} />
-                      ) : (
-                        <span className={`status-pill status-pill--${shown.ours!.tone}`}>{shown.ours!.label}</span>
-                      )}
-                      {leaving && (
-                        <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
-                      )}
-                    </div>
-                    {shown.crm && shown.ours && (
-                      <span className="status-ours" title="Решение скоринга — в CRM решили иначе">
-                        <span className={`status-ours__dot status-ours__dot--${shown.ours.tone}`} aria-hidden="true" />
-                        <span className="status-ours__label">Скоринг:</span> {shown.ours.label.toLowerCase()}
-                      </span>
+                  <span
+                    className={`status-pill status-pill--${statusTone(item.status)}${crm ? " status-pill--muted" : ""}`}
+                    title="Решение скоринга"
+                  >
+                    {applicationStatusLabel(item.status)}
+                  </span>
+                </td>
+                <td className="cell-crm">
+                  <div className="status-stack__main">
+                    {crm ? <CrmVerdict decision={crm} /> : <span className="cell-crm__wait">—</span>}
+                    {leaving && (
+                      <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
                     )}
                   </div>
                 </td>
