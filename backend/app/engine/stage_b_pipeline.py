@@ -422,14 +422,6 @@ async def run_stage_b(
                 limits_outcome.triggered_rules, pre_bki_features, partner_client,
             )
 
-        # Согласие на КИ — наличие и срок действия (ТЗ, «Согласия»): серая зона,
-        # не отказ, запрос в БКИ просто невозможен.
-        if not _consent_bki_valid(application, config.bki.consent_max_age_days):
-            return await _gray_zone_stage_b(
-                session, session_factory, application, ruleset_row, "BKI_CONSENT_MISSING_OR_EXPIRED",
-                pre_bki_features, partner_client,
-            )
-
         # Поручитель — опционален; при наличии полный набор проверок, включая
         # внешние (T10 п.2). Локальный hard_stop по нему -> решение без него,
         # не отказ по всей заявке.
@@ -456,6 +448,15 @@ async def run_stage_b(
                         application_id=application.id, subject_type="guarantor", subject_id=guarantor.id,
                         subject=guarantor_subject,
                     )
+
+        # Согласие на КИ — наличие и срок действия (ТЗ, «Согласия»): серая зона,
+        # не отказ. После поручителя — чтобы он был проверен и тогда, когда
+        # сотрудник потом сам закажет отчёт, подтвердив согласие (app/api/bki.py).
+        if not _consent_bki_valid(application, config.bki.consent_max_age_days):
+            return await _gray_zone_stage_b(
+                session, session_factory, application, ruleset_row, "BKI_CONSENT_MISSING_OR_EXPIRED",
+                pre_bki_features, partner_client,
+            )
 
         await session.commit()
 

@@ -6056,6 +6056,13 @@ mark {
   margin: 0;
 }
 
+.bki-act__note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
 .bki-act__pending {
   color: var(--color-text-muted);
 }

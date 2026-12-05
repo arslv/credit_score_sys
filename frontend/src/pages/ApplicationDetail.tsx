@@ -529,6 +529,7 @@ export function ApplicationDetailPage() {
               canOperate={canOperateFssp}
               retry={bkiRetry}
               hasReport={Boolean(app.bki_result)}
+              noConsent={latestDecision?.reason_code === "BKI_CONSENT_MISSING_OR_EXPIRED"}
             />
           ) : null
         }

@@ -152,6 +152,23 @@ async def test_http_fns_inn_captcha_required_retries_then_source_unavailable():
     assert route.call_count == 2  # max_attempts=2, капча решена нигде не была
 
 
+@respx.mock
+async def test_http_fns_inn_server_error_keeps_response_body():
+    """Сайт отвечает 500 (сервер 05.12.2026) — SOURCE_UNAVAILABLE, и в ошибке
+    и сыром ответе — что он прислал, а не только «Server error '500'»."""
+    respx.get("https://service.nalog.ru/inn.do").mock(return_value=Response(200, text="form"))
+    respx.post("https://service.nalog.ru/inn-new-proc.json").mock(
+        return_value=Response(500, json={"ERROR": "Внутренняя ошибка"})
+    )
+
+    result = await _inn_source().check(_SUBJECT)
+
+    assert result.status == CheckStatus.SOURCE_UNAVAILABLE
+    assert result.error_text.startswith("HTTP 500 /inn-new-proc.json:")
+    assert "Внутренняя ошибка" in result.error_text
+    assert result.response_raw["http_status"] == 500
+
+
 async def test_http_fns_inn_missing_required_fields_skips_network_call():
     """T16, живой прогон (ваше явное указание, п.2/3 правок): ERROR с
     конкретной причиной, не NO_DATA — NO_DATA означает «искали и не нашли»,

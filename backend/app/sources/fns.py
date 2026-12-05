@@ -138,6 +138,7 @@ class FnsInnHttpSource:
             return CheckResult(status=CheckStatus.ERROR, error_text=missing)
 
         last_error: str | None = None
+        last_raw: dict[str, Any] | None = None
         for attempt in range(self._max_attempts):
             await throttle(self._redis, _FNS_SHARED_THROTTLE_KEY, self._throttle_interval)
             try:
@@ -166,6 +167,14 @@ class FnsInnHttpSource:
 
                     request_id = payload["requestId"]
                     result = await self._poll(client, request_id)
+            except httpx.HTTPStatusError as exc:
+                # Тело ответа — что именно не понравилось сайту (сервер
+                # 05.12.2026: «500» без подробностей у части заявок); сырой
+                # ответ сохраняем (правило 3).
+                body = exc.response.text[:2000]
+                last_raw = {"http_status": exc.response.status_code, "url": str(exc.request.url), "body": body}
+                last_error = f"HTTP {exc.response.status_code} {exc.request.url.path}: {body[:300]}"
+                continue
             except Exception as exc:  # noqa: BLE001 — источник никогда не бросает наружу (правило 4)
                 last_error = str(exc)
                 continue
@@ -175,7 +184,7 @@ class FnsInnHttpSource:
                 continue
             return result
 
-        return CheckResult(status=CheckStatus.SOURCE_UNAVAILABLE, error_text=last_error)
+        return CheckResult(status=CheckStatus.SOURCE_UNAVAILABLE, error_text=last_error, response_raw=last_raw)
 
     async def _ensure_consent(self, client: httpx.AsyncClient) -> None:
         """GET /inn.do: либо сразу форма (согласие уже было в этой httpx-сессии
