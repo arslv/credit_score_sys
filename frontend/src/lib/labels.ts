@@ -518,3 +518,12 @@ export function fsspEndReason(article: string | null | undefined): {
   if (known) return { ...known, paid: Boolean(known.paid) };
   return { label: article ? "окончено" : "окончено, основание не указано", tone: "none", paid: false };
 }
+
+// Тон пилюли статуса: одобрено — зелёный, отказ — красный, серая зона — янтарный,
+// всё «в процессе» — нейтральный серо-синий. Цвета — токены в index.css.
+export function statusTone(status: string): "progress" | "approve" | "gray" | "reject" {
+  if (status === "approved" || status === "contracted") return "approve";
+  if (status === "rejected_a" || status === "rejected_b" || status === "expired") return "reject";
+  if (status === "gray_zone") return "gray";
+  return "progress";
+}

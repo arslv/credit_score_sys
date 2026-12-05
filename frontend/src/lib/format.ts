@@ -96,3 +96,25 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
   return many;
 }
+
+// ФИО — в одном виде, как бы ни пришло из CRM или анкеты (капслоком, со
+// строчной): «Алиев Али Гасанович» (решение владельца 05.12.2026). Каждая
+// часть двойной фамилии — с заглавной («Абдурахман-Гаджиевна»); «оглы»,
+// «кызы» — строчными.
+const NAME_PARTICLES = new Set(["оглы", "кызы", "гызы", "улы", "уулу"]);
+
+export function formatPersonName(name: string | null | undefined): string {
+  if (!name) return "";
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      const lower = word.toLocaleLowerCase("ru");
+      if (NAME_PARTICLES.has(lower)) return lower;
+      return lower
+        .split("-")
+        .map((part) => (part ? part.charAt(0).toLocaleUpperCase("ru") + part.slice(1) : part))
+        .join("-");
+    })
+    .join(" ");
+}

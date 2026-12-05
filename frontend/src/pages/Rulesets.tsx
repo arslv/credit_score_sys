@@ -5,7 +5,7 @@ import * as yaml from "js-yaml";
 import { api } from "../api/client";
 import { ErrorState, LoadingState, PageHeader } from "../components/ui";
 import { RulesetReference } from "../components/RulesetReference";
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, formatPersonName } from "../lib/format";
 import { locateInYaml } from "../lib/yamlLocate";
 import { reasonCodeLabel } from "../lib/labels";
 
@@ -222,7 +222,7 @@ function ApplicationRowView({ row }: { row: ApplicationRow }) {
     <tr>
       <td className="cell-top">
         <Link to={`/applications/${row.application_id}`}>{row.external_id}</Link>
-        {row.client_name && <span className="cell-secondary">{row.client_name}</span>}
+        {row.client_name && <span className="cell-secondary">{formatPersonName(row.client_name)}</span>}
       </td>
       <td className="cell-top">
         <OutcomeWithReason outcome={row.active_outcome} reason={row.active_reason_code} />

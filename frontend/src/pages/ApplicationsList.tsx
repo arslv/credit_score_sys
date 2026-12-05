@@ -5,8 +5,8 @@ import { api } from "../api/client";
 import { DeleteApplicationDialog } from "../components/DeleteApplication";
 import { useAuth } from "../auth/AuthProvider";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Pagination, SearchInput, useDebounced } from "../components/ui";
-import { formatAmount, formatDateTime, formatShortDateTime } from "../lib/format";
-import { applicationStatusLabel } from "../lib/labels";
+import { formatAmount, formatDateTime, formatPersonName, formatShortDateTime } from "../lib/format";
+import { applicationStatusLabel, statusTone } from "../lib/labels";
 
 const PAGE_SIZE = 25;
 
@@ -29,14 +29,6 @@ function chipCountTone(view: View, count: number): string {
   return "";
 }
 
-// Тон пилюли статуса: одобрено — зелёный, отказ — красный, серая зона — янтарный,
-// всё «в процессе» — нейтральный серо-синий. Цвета — токены в index.css.
-function statusTone(status: string): "progress" | "approve" | "gray" | "reject" {
-  if (status === "approved" || status === "contracted") return "approve";
-  if (status === "rejected_a" || status === "rejected_b" || status === "expired") return "reject";
-  if (status === "gray_zone") return "gray";
-  return "progress";
-}
 
 // Статус в списке — две колонки (решение владельца 05.12.2026): «Скоринг» —
 // решение нашей системы, «CRM» — окончательное решение в CRM. В обеих —
@@ -296,7 +288,7 @@ export function ApplicationsListPage() {
                   {item.sales_point ?? "—"}
                 </td>
                 <td className="cell-ellipsis cell-client">
-                  <Link to={`/applications/${item.id}`}>{item.client_name ?? "—"}</Link>
+                  <Link to={`/applications/${item.id}`}>{formatPersonName(item.client_name) || "—"}</Link>
                 </td>
                 <td className="cell-ellipsis" title={item.goods_name}>
                   {item.goods_name && item.goods_name !== "—" ? item.goods_name : "—"}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { BackLink, ErrorState, LoadingState } from "../components/ui";
 import { applicationStatusLabel, applicationTone, checkResultLabel, sourceMeta } from "../lib/labels";
-import { formatAmount, formatDate, formatDateTime } from "../lib/format";
+import { formatAmount, formatDate, formatDateTime, formatPersonName } from "../lib/format";
 
 // Карточка клиента (редизайн 01.12.2026): ФИО крупно, под ним дата рождения
 // и телефон; цифры по заявкам — одной строкой; ниже — заявки таблицей, как
@@ -60,7 +60,7 @@ export function ClientDetailPage() {
       <BackLink to="/clients" label="Клиенты" />
 
       <header className="cl-head">
-        <h1>{client.name}</h1>
+        <h1>{formatPersonName(client.name)}</h1>
         <p className="cl-head__meta">
           <span>{client.birth_date ? `${formatDate(client.birth_date)} г. р.` : "дата рождения не указана"}</span>
           <span>{client.phone ?? "телефона нет"}</span>

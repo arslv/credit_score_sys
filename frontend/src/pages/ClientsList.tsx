@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Pagination, SearchInput, useDebounced } from "../components/ui";
-import { formatDate, formatShortDateTime, plural } from "../lib/format";
+import { formatDate, formatPersonName, formatShortDateTime, plural } from "../lib/format";
 import { applicationStatusLabel, applicationTone } from "../lib/labels";
 
 const PAGE_SIZE = 25;
@@ -94,8 +94,8 @@ export function ClientsListPage() {
                 return (
                   <tr key={item.id} className={`crm-row crm-row--${tone}`} onClick={(e) => openRow(e, item.id)}>
                     <td className="cell-ellipsis cell-client cl-name">
-                      <Link to={`/clients/${item.id}`} title={item.name}>
-                        {item.name}
+                      <Link to={`/clients/${item.id}`} title={formatPersonName(item.name)}>
+                        {formatPersonName(item.name)}
                       </Link>
                     </td>
                     <td className="muted">{item.birth_date ? formatDate(item.birth_date) : "—"}</td>

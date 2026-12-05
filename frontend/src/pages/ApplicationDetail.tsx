@@ -18,7 +18,7 @@ import { SourceBadge } from "../components/SourceBadge";
 import { BackLink, ErrorState, LoadingState, RecheckButton } from "../components/ui";
 import { ageYears, clientRows, dealRows, latestStageBPayload, ocrValue } from "../lib/card";
 import { explainDecision } from "../lib/explain";
-import { formatAmount, formatDate, formatDateTime } from "../lib/format";
+import { formatAmount, formatDate, formatDateTime, formatPersonName } from "../lib/format";
 import {
   actorTypeLabel,
   applicationStatusLabel,
@@ -26,6 +26,7 @@ import {
   decisionOutcomeLabel,
   documentKindLabel,
   humanizeFieldPath,
+  statusTone,
   subjectTypeLabel,
 } from "../lib/labels";
 
@@ -231,9 +232,11 @@ export function ApplicationDetailPage() {
   };
   const birthText = (birth: string | null | undefined) => (birth ? formatDate(birth) : null);
   const guarantorName = app.guarantor_profile
-    ? [app.guarantor_profile.last_name, app.guarantor_profile.first_name, app.guarantor_profile.middle_name]
-        .filter((part) => typeof part === "string" && part)
-        .join(" ")
+    ? formatPersonName(
+        [app.guarantor_profile.last_name, app.guarantor_profile.first_name, app.guarantor_profile.middle_name]
+          .filter((part) => typeof part === "string" && part)
+          .join(" "),
+      )
     : null;
 
   // Профиль клиента: возраст из паспорта, отметки, анкета без ФИО (оно в заголовке).
@@ -315,9 +318,10 @@ export function ApplicationDetailPage() {
   const headerOutcome = operatorFinal ?? latestDecision?.outcome;
 
   // Причина в шапке — только у отказа и одобрения системы (у серой зоны и
-  // «проверки пройдены» её видно по строкам «Проверок»).
+  // «проверки пройдены» её видно по строкам «Проверок»). Показываем и после
+  // решения CRM: это причина решения скоринга, рядом с ним.
   const verdictReason =
-    !operatorFinal && latestDecision && latestDecision.outcome !== "manual_review" ? (explanation?.reason ?? null) : null;
+    latestDecision && latestDecision.outcome !== "manual_review" ? (explanation?.reason ?? null) : null;
 
   // Продукт для шапки. Наценка, стоимость, тип, партнёр и точка продаж — из
   // анкеты (ручная заявка; CRM — когда начнёт присылать). Нет наценки —
@@ -413,10 +417,10 @@ export function ApplicationDetailPage() {
         <div className="ah__top">
           <div className="ah__who">
             <div className="ah__avatar" aria-hidden="true">
-              {initials(app.client_name)}
+              {initials(formatPersonName(app.client_name))}
             </div>
             <div className="ah__who-text">
-              <h2 className="ah__name">{app.client_name ?? "Клиент скрыт"}</h2>
+              <h2 className="ah__name">{formatPersonName(app.client_name) || "Клиент скрыт"}</h2>
               <p className="ah__meta">
                 {[
                   age != null ? `${age} лет` : null,
@@ -478,26 +482,35 @@ export function ApplicationDetailPage() {
           )}
         </div>
 
-        {(verdictReason || operatorFinal || latestDecision?.freeze) && (
-          <div className="ah__verdict">
-            {/* Итог оператора приходит из CRM (вход /status или конфликт записи
-                статуса) — подпись статуса CRM, иначе одно слово. */}
-            {operatorFinal && (
-              <p className="pf-verdict__reason">
-                Решение CRM: {lastOverride?.comment || (operatorFinal === "approve" ? "одобрено" : "отказ")}
-              </p>
-            )}
-            {verdictReason && <p className="pf-verdict__reason">{verdictReason}</p>}
-            {latestDecision?.freeze && (
-              <p className="verdict-action">
-                Похож на человека из перечня Росфинмониторинга — проверьте, он ли это.
-                <Link className="btn btn-primary btn-small" to="/compliance">
-                  Открыть в «Росфинмониторинге»
-                </Link>
-              </p>
-            )}
-          </div>
-        )}
+        <div className="ah__verdict">
+          {/* Решение скоринга и решение CRM — рядом, как колонки в списке
+              (05.12.2026): просто цветной текст. Итог CRM приходит через
+              /status; пока его нет — «ещё не решила». */}
+          <dl className="ah__decisions">
+            <div className="ah__decision">
+              <dt>Скоринг</dt>
+              <dd className={`list-status list-status--${statusTone(app.status)}`}>{applicationStatusLabel(app.status)}</dd>
+            </div>
+            <div className="ah__decision">
+              <dt>CRM</dt>
+              <dd
+                className={`list-status list-status--${operatorFinal ?? "none"}`}
+                title={operatorFinal && lastOverride?.comment ? `Статус в CRM: ${lastOverride.comment}` : undefined}
+              >
+                {operatorFinal === "approve" ? "Одобрено" : operatorFinal === "reject" ? "Отказ" : "ещё не решила"}
+              </dd>
+            </div>
+          </dl>
+          {verdictReason && <p className="pf-verdict__reason ah__reason">{verdictReason}</p>}
+          {latestDecision?.freeze && (
+            <p className="verdict-action">
+              Похож на человека из перечня Росфинмониторинга — проверьте, он ли это.
+              <Link className="btn btn-primary btn-small" to="/compliance">
+                Открыть в «Росфинмониторинге»
+              </Link>
+            </p>
+          )}
+        </div>
       </section>
 
       {/* Всё, что проверено по заявке, — на одном экране (решение владельца 16.11.2026). */}

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { EmptyState, ErrorState, LoadingState, PageHeader, SearchInput, Segmented, Spinner, matches } from "../components/ui";
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, formatPersonName } from "../lib/format";
 import { complianceVerdictLabel } from "../lib/labels";
 
 // T23 (решение владельца): бывший «Комплаенс» — «Проверка по перечням».
@@ -139,7 +139,7 @@ export function CompliancePage() {
             <article key={m.decision_id} className={m.freeze_active ? "rf-row rf-row--frozen" : "rf-row"}>
               <div className="rf-row__main">
                 <div className="rf-row__who">
-                  <div className="rf-row__name">{m.client_name ?? "—"}</div>
+                  <div className="rf-row__name">{formatPersonName(m.client_name) || "—"}</div>
                   <div className="rf-row__meta">
                     <Link to={`/applications/${m.application_id}`}>Заявка {m.external_id}</Link>
                     <span>{formatDateTime(m.decided_at)}</span>

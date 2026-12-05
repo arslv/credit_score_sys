@@ -6373,6 +6373,40 @@ mark {
 .ah.pf-verdict--bad .ah__verdict .pf-verdict__reason { color: var(--status-bad); }
 .ah.pf-verdict--ok .ah__verdict .pf-verdict__reason { color: var(--status-ok); }
 
+/* Решение скоринга и решение CRM — рядом, цветным текстом, как колонки в
+   списке; причина решения скоринга под ними — обычным цветом (05.12.2026). */
+.ah__decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+}
+
+.ah__decision {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ah__decision dt {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.ah__decision dd {
+  margin: 0;
+  font-size: var(--font-md);
+}
+
+.ah .ah__verdict .pf-verdict__reason.ah__reason {
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--color-text);
+}
+
 @media (max-width: 1000px) {
   .ah__top {
     grid-template-columns: minmax(0, 1fr);
