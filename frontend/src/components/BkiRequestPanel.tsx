@@ -17,7 +17,6 @@ export function BkiRequestPanel({
   canOperate,
   retry = false,
   hasReport = false,
-  noConsent = false,
   reportOnly = false,
 }: {
   applicationId: string;
@@ -28,8 +27,6 @@ export function BkiRequestPanel({
   retry?: boolean;
   /** Отчёт уже запрашивали — подпись «ещё раз», иначе «Запросить отчёт». */
   hasReport?: boolean;
-  /** Согласия на КИ нет — заказывая, сотрудник его подтверждает. */
-  noConsent?: boolean;
   /** Отчёт только для просмотра — решение по заявке не меняется. */
   reportOnly?: boolean;
 }) {
@@ -87,16 +84,6 @@ export function BkiRequestPanel({
           </button>
         ))}
       </div>
-      {reportOnly && (
-        <p className="bki-act__note" data-testid="bki-report-only">
-          Решение по заявке не изменится — отчёт только для просмотра.
-        </p>
-      )}
-      {noConsent && (
-        <p className="bki-act__note" data-testid="bki-no-consent">
-          Согласия на КИ от CRM нет — запрашивая отчёт, вы подтверждаете, что согласие клиента есть.
-        </p>
-      )}
       {mutation.isError && (
         <p className="alert" role="alert">
           {(mutation.error as { detail?: string })?.detail ?? "Не удалось заказать отчёт"}

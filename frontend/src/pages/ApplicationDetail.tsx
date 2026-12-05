@@ -260,7 +260,6 @@ export function ApplicationDetailPage() {
           subjectId={s.id}
           latestCheck={s.fssp}
           canOperate={canOperateFssp}
-          hasPostDecisionAlert={app.fssp_post_decision_alert_subjects.includes(s.type)}
           hasPrior={!s.fsspDone && hasPrior("fssp", s)}
         />
       );
@@ -532,7 +531,6 @@ export function ApplicationDetailPage() {
               retry={bkiRetry}
               reportOnly={bkiReportOnly}
               hasReport={Boolean(app.bki_result)}
-              noConsent={Boolean(app.bki_consent_missing)}
             />
           ) : null
         }

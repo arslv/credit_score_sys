@@ -71,7 +71,6 @@ export function FsspPanel({
   subjectId,
   latestCheck,
   canOperate,
-  hasPostDecisionAlert,
   hasPrior = false,
 }: {
   applicationId: string;
@@ -79,7 +78,6 @@ export function FsspPanel({
   subjectId: string | null;
   latestCheck: FsspCheckSummary | null;
   canOperate: boolean;
-  hasPostDecisionAlert: boolean;
   /** Человека уже проверяли в прошлой заявке — итог показан строкой выше
       с датой; здесь кнопка «Перепроверить». */
   hasPrior?: boolean;
@@ -262,12 +260,6 @@ export function FsspPanel({
     // Только действия (16.11.2026): итог проверки — строкой «ФССП» в блоке
     // «Проверки», под ней эти кнопки.
     <div className="manual-act">
-      {hasPostDecisionAlert && (
-        <p className="alert" role="alert">
-          Найдено после решения — пересмотрите вручную.
-        </p>
-      )}
-
       {message && !captchaBase64 && <p className="alert" role="alert">{message}</p>}
 
       {/* Уже проверено (найдено / не найдено) — повтор значком в углу строки. */}
