@@ -654,3 +654,19 @@ async def test_retry_inn_allowed_when_not_found(
         response = await admin_client.post(f"/api/applications/{application_id}/checks/{not_found_id}/retry")
     assert response.status_code == 200, response.text
     assert delay.call_count == 1
+
+
+async def test_quick_counts_follow_search_and_status_filter(admin_client, session_factory):
+    """Счётчики на вкладках — с тем же поиском и фильтром «Статус», что и
+    список (05.12.2026: при поиске чип «Не решены» показывал 4, а список
+    был пуст)."""
+    await create_employee(session_factory, email="counts@example.com", role="admin")
+    await login(admin_client, "counts@example.com")
+    response = await admin_client.get("/api/applications/quick-counts", params={"q": "нетакогочеловекаzzz"})
+    response.raise_for_status()
+    counts = response.json()
+    assert counts["new"] == 0 and counts["decided"] == 0 and counts["all"] == 0
+
+    response = await admin_client.get("/api/applications/quick-counts", params={"status": "нет_такого_статуса"})
+    response.raise_for_status()
+    assert response.json()["all"] == 0

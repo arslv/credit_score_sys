@@ -272,9 +272,10 @@ _QUEUE_ROLES = ("operator", "admin")
 # одобрил или отказал после последнего решения нашего сервиса. Заявка, ручная
 # (в CRM её нет), решена, когда у нас итоговый статус.
 _FINAL_STATUSES = ("rejected_a", "rejected_b", "approved", "contracted", "expired")
-# Только что решённая заявка ещё полчаса видна в «Новых» — бледной, с
-# кольцом-таймером, чтобы не пропадала на глазах. В счётчик «Новых» не входит.
-_NEW_LINGER = timedelta(minutes=30)
+# Только что решённая заявка ещё 5 минут видна в «Не решены» — бледной, с
+# кольцом-таймером, чтобы не пропадала на глазах (решение владельца
+# 05.12.2026, было 30). В счётчик «Не решены» не входит.
+_NEW_LINGER = timedelta(minutes=5)
 
 # Итог оператора CRM (manual_overrides.to_outcome): approve/reject — вход
 # /status; approved/rejected — старый путь через конфликт записи статуса.
@@ -488,15 +489,26 @@ def _service_today_start_utc() -> datetime:
 
 @router.get("/quick-counts")
 async def quick_counts(
+    status_filter: str | None = Query(None, alias="status"),
+    q: str | None = Query(None, max_length=200),
     employee: Employee = Depends(require_roles(*_VIEW_ROLES)),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, int | None]:
     """Счётчики быстрых фильтров списка (макет «Заявки»): тот же набор условий,
     что у самих фильтров в list_applications, — цифра на чипе совпадает со
-    списком, который откроется по клику."""
+    списком, который откроется по клику. Поиск и фильтр «Статус» тоже
+    учитываются (05.12.2026: при поиске чип показывал 4, а список был пуст)."""
+    base = []
+    tokens = search_tokens(q)
+    if tokens:
+        base.append(all_tokens_match(tokens, _application_search))
+    if status_filter:
+        statuses = [s.strip() for s in status_filter.split(",") if s.strip()]
+        base.append(Application.status.in_(statuses))
+
     async def _count(*conditions) -> int:
         stmt = select(func.count(Application.id))
-        for condition in conditions:
+        for condition in (*base, *conditions):
             stmt = stmt.where(condition)
         return (await session.execute(stmt)).scalar_one()
 

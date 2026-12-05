@@ -15,7 +15,7 @@ test("список заявок — фильтр по статусу и сбро
 
   await page.getByLabel("Статус").selectOption({ label: "Серая зона" });
   await expect(page).toHaveURL(/status=gray_zone/);
-  await expect(page.locator("tbody .status-pill").first()).toHaveText("Серая зона");
+  await expect(page.locator("tbody .cell-status .list-status").first()).toHaveText("Серая зона");
 
   await page.getByRole("button", { name: "Сбросить" }).click();
   await expect(page).not.toHaveURL(/status=/);

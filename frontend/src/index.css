@@ -7779,56 +7779,21 @@ mark {
   gap: var(--space-2);
 }
 
-/* Колонка «CRM» в списке; наш статус приглушён, когда CRM уже решила. */
+/* Колонки «Скоринг» и «CRM» в списке — просто цветной текст, одинаково в
+   обеих; наш статус приглушён, когда CRM уже решила (05.12.2026). */
 .table--crm td.cell-crm { width: 1%; white-space: nowrap; }
-.cell-crm__wait { color: var(--color-text-muted); }
-.table--crm .status-pill--muted { opacity: 0.55; }
-
-/* Решение CRM — окончательное: та же метка статуса, но вместо точки
-   значок ✓ / ✕. */
-.status-pill--final::before { display: none; }
-
-.status-pill--final svg {
-  width: 10px;
-  height: 10px;
-  flex-shrink: 0;
-  fill: none;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.status-pill--final.status-pill--approve svg { stroke: var(--status-ok); }
-.status-pill--final.status-pill--reject svg { stroke: var(--status-bad); }
-
-/* Решение скоринга под итогом CRM: текст с точкой, подпись «Скоринг:»
-   приглушена. */
-.status-ours {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 2px;
-  font-size: var(--font-xs);
-  font-weight: 500;
-  color: var(--color-text);
+.list-status {
+  font-size: var(--font-sm);
+  font-weight: 600;
   white-space: nowrap;
 }
+.list-status--approve { color: var(--status-ok); }
+.list-status--reject { color: var(--status-bad); }
+.list-status--gray { color: var(--status-gray); }
+.list-status--progress,
+.list-status--none { color: var(--color-text-muted); font-weight: 400; }
+.list-status--muted { opacity: 0.5; }
 
-.status-ours__label {
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
-.status-ours__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-neutral);
-}
-
-.status-ours__dot--approve { background: var(--status-ok); }
-.status-ours__dot--reject { background: var(--status-bad); }
-.status-ours__dot--gray { background: var(--status-gray); }
 
 .table tbody tr.crm-row:hover {
   background: var(--color-subtle);

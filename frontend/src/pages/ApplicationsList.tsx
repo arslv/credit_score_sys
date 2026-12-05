@@ -39,28 +39,13 @@ function statusTone(status: string): "progress" | "approve" | "gray" | "reject" 
 }
 
 // Статус в списке — две колонки (решение владельца 05.12.2026): «Скоринг» —
-// решение нашей системы, «CRM» — окончательное решение в CRM (метка со
-// значком ✓ / ✕). Когда CRM решила, наш статус приглушён: главное — её
-// решение. Подсказок «что сделать» в списке нет.
+// решение нашей системы, «CRM» — окончательное решение в CRM. В обеих —
+// просто цветной текст, одинаково. Когда CRM решила, наш статус приглушён.
+// Подсказок «что сделать» в списке нет.
 type CrmDecision = "approve" | "reject";
 
 const crmDecisionOf = (value: string | null | undefined): CrmDecision | null =>
   value === "approve" || value === "reject" ? value : null;
-
-function CrmVerdict({ decision }: { decision: CrmDecision }) {
-  const approve = decision === "approve";
-  return (
-    <span
-      className={`status-pill status-pill--${decision} status-pill--final`}
-      title={approve ? "Окончательное решение в CRM: одобрено" : "Окончательное решение в CRM: отказ"}
-    >
-      <svg viewBox="0 0 12 12" aria-hidden="true">
-        {approve ? <path d="M2.5 6.2 5 8.6l4.5-5" /> : <path d="M3.2 3.2l5.6 5.6M8.8 3.2l-5.6 5.6" />}
-      </svg>
-      {approve ? "Одобрено" : "Отказ"}
-    </span>
-  );
-}
 
 interface Filters {
   status: string;
@@ -104,16 +89,19 @@ export function ApplicationsListPage() {
   }, [q]);
 
   // «Новые» обновляются сами (решение владельца 03.12.2026): заявка, по
-  // которой CRM только что решила, там ещё полчаса, бледная, и уходит без
+  // которой CRM только что решила, там ещё 5 минут, бледная, и уходит без
   // перезагрузки.
   const refetchInterval = view === "new" ? 60_000 : false;
   const now = useNow(view === "new" ? 15_000 : null);
 
   const countsQuery = useQuery({
     refetchInterval,
-    queryKey: ["applications", "quick-counts"],
+    // Счётчики — с тем же поиском и фильтром «Статус», что и список.
+    queryKey: ["applications", "quick-counts", filters.status, q],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/applications/quick-counts");
+      const { data, error } = await api.GET("/api/applications/quick-counts", {
+        params: { query: { status: filters.status || undefined, q: q || undefined } },
+      });
       if (error) throw error;
       return data;
     },
@@ -322,15 +310,18 @@ export function ApplicationsListPage() {
                 </td>
                 <td className="cell-status">
                   <span
-                    className={`status-pill status-pill--${statusTone(item.status)}${crm ? " status-pill--muted" : ""}`}
-                    title="Решение скоринга"
+                    className={`list-status list-status--${statusTone(item.status)}${crm ? " list-status--muted" : ""}`}
                   >
                     {applicationStatusLabel(item.status)}
                   </span>
                 </td>
                 <td className="cell-crm">
                   <div className="status-stack__main">
-                    {crm ? <CrmVerdict decision={crm} /> : <span className="cell-crm__wait">—</span>}
+                    {crm ? (
+                      <span className={`list-status list-status--${crm}`}>{crm === "approve" ? "Одобрено" : "Отказ"}</span>
+                    ) : (
+                      <span className="list-status list-status--none">—</span>
+                    )}
                     {leaving && (
                       <LeaveTimer since={leaving.new_linger_since!} until={leaving.new_linger_until!} now={now} />
                     )}

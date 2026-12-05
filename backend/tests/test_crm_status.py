@@ -244,22 +244,22 @@ async def test_new_and_decided_tabs_split_by_crm_decision(admin_client, session_
     fresh_id, fresh_app = await _application(
         session_factory, status="gray_zone", outcome="manual_review", status_age=timedelta(hours=1),
     )
-    await _crm_decided(session_factory, fresh_app, outcome="reject", age=timedelta(minutes=5))
+    await _crm_decided(session_factory, fresh_app, outcome="reject", age=timedelta(minutes=2))
     old_id, old_app = await _application(
         session_factory, status="gray_zone", outcome="manual_review", status_age=timedelta(hours=1),
     )
-    await _crm_decided(session_factory, old_app, outcome="approve", age=timedelta(minutes=31))
+    await _crm_decided(session_factory, old_app, outcome="approve", age=timedelta(minutes=6))
 
     # Наш отказ без решения CRM — в «Новых», не уходит.
     (item,) = await _list(admin_client, "new", ours_only)
     assert item["new_linger_until"] is None
     assert await _list(admin_client, "decided", ours_only) == []
 
-    # CRM решила 5 минут назад — ещё в «Новых», уходит; и уже в «Решённых».
+    # CRM решила 2 минуты назад — ещё в «Новых», уходит; и уже в «Решённых».
     (fresh,) = await _list(admin_client, "new", fresh_id)
     since = datetime.fromisoformat(fresh["new_linger_since"])
     until = datetime.fromisoformat(fresh["new_linger_until"])
-    assert until - since == timedelta(minutes=30)
+    assert until - since == timedelta(minutes=5)
     assert until > datetime.now(timezone.utc)
     assert [i["id"] for i in await _list(admin_client, "decided", fresh_id)] == [str(fresh_app)]
 

@@ -66,7 +66,8 @@ export interface paths {
          * Quick Counts
          * @description Счётчики быстрых фильтров списка (макет «Заявки»): тот же набор условий,
          *     что у самих фильтров в list_applications, — цифра на чипе совпадает со
-         *     списком, который откроется по клику.
+         *     списком, который откроется по клику. Поиск и фильтр «Статус» тоже
+         *     учитываются (05.12.2026: при поиске чип показывал 4, а список был пуст).
          */
         get: operations["quick_counts_api_applications_quick_counts_get"];
         put?: never;
@@ -2823,7 +2824,10 @@ export interface operations {
     };
     quick_counts_api_applications_quick_counts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                status?: string | null;
+                q?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2839,6 +2843,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: number | null;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

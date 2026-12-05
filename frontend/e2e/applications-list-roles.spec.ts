@@ -39,7 +39,7 @@ test("администратор: под статусом нет подсказ�
   await expect(page.getByRole("table")).toBeVisible({ timeout: 10_000 });
   const firstRow = page.locator("tbody tr").first();
   // В списке только статус (решение владельца 03.12.2026) — без «Запросить КИ · 1 ч».
-  await expect(firstRow.locator(".cell-status .status-pill")).toBeVisible();
+  await expect(firstRow.locator(".cell-status .list-status")).toBeVisible();
   await expect(firstRow.locator(".action-dot")).toHaveCount(0);
 
   await firstRow.getByRole("button", { name: "Действия с заявкой" }).click();

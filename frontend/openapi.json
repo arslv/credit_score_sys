@@ -96,14 +96,50 @@
           "applications"
         ],
         "summary": "Quick Counts",
-        "description": "Счётчики быстрых фильтров списка (макет «Заявки»): тот же набор условий,\nчто у самих фильтров в list_applications, — цифра на чипе совпадает со\nсписком, который откроется по клику.",
+        "description": "Счётчики быстрых фильтров списка (макет «Заявки»): тот же набор условий,\nчто у самих фильтров в list_applications, — цифра на чипе совпадает со\nсписком, который откроется по клику. Поиск и фильтр «Статус» тоже\nучитываются (05.12.2026: при поиске чип показывал 4, а список был пуст).",
         "operationId": "quick_counts_api_applications_quick_counts_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "object",
                   "additionalProperties": {
                     "anyOf": [
                       {
@@ -114,8 +150,17 @@
                       }
                     ]
                   },
-                  "type": "object",
                   "title": "Response Quick Counts Api Applications Quick Counts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
