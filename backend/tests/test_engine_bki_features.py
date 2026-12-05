@@ -199,24 +199,19 @@ def test_credit_history_depth_months_from_earliest_contract():
 # --- T21: платёж по нашей рассрочке в ПДН ---------------------------------------
 
 
-class _Tariff:
-    def __init__(self, markup_pct):
-        self.markup_pct = markup_pct
-
-
-def test_installment_from_partner_takes_priority_over_tariff():
+def test_installment_from_partner_takes_priority_over_markup():
     payment, source = compute_installment_payment(
         partner_monthly_payment="6500", goods_price=Decimal("60000"), down_payment=Decimal("6000"),
-        term_months=12, tariff="standard", tariffs={"standard": _Tariff(0.2)},
+        term_months=12, markup_pct=0.2,
     )
     assert (payment, source) == (Decimal("6500.00"), "partner")
 
 
-def test_installment_from_tariff_markup_when_partner_did_not_send():
+def test_installment_from_markup_when_partner_did_not_send():
     # (60000 − 6000) × 1.2 / 12 = 5400
     payment, source = compute_installment_payment(
         partner_monthly_payment=None, goods_price=Decimal("60000"), down_payment=Decimal("6000"),
-        term_months=12, tariff="standard", tariffs={"standard": _Tariff(0.2)},
+        term_months=12, markup_pct=0.2,
     )
     assert (payment, source) == (Decimal("5400.00"), "tariff")
 
@@ -224,17 +219,16 @@ def test_installment_from_tariff_markup_when_partner_did_not_send():
 def test_installment_with_zero_markup_is_principal_over_term():
     payment, source = compute_installment_payment(
         partner_monthly_payment="", goods_price=Decimal("60000"), down_payment=Decimal("6000"),
-        term_months=12, tariff="standard", tariffs={"standard": _Tariff(0.0)},
+        term_months=12, markup_pct=0.0,
     )
     assert (payment, source) == (Decimal("4500.00"), "tariff")
 
 
-def test_installment_not_computable_without_partner_value_and_tariff_markup():
-    for tariffs, tariff in (({"standard": _Tariff(None)}, "standard"), ({}, "unknown")):
-        assert compute_installment_payment(
-            partner_monthly_payment=None, goods_price=Decimal("60000"), down_payment=Decimal("6000"),
-            term_months=12, tariff=tariff, tariffs=tariffs,
-        ) == (None, None)
+def test_installment_not_computable_without_partner_value_and_markup():
+    assert compute_installment_payment(
+        partner_monthly_payment=None, goods_price=Decimal("60000"), down_payment=Decimal("6000"),
+        term_months=12, markup_pct=None,
+    ) == (None, None)
 
 
 def test_factual_pti_includes_installment_payment():

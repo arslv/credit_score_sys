@@ -26,7 +26,6 @@ DAYS = 60
 # --- виды сценариев и сколько их на 150 заявок ------------------------------------
 
 APPROVED = "approved"
-APPROVED_ALT_TARIFF = "approved_alt_tariff"  # заявлен «Выгодный» без 20% взноса -> предложен «Базовый»
 APPROVED_GUARANTOR = "approved_guarantor"  # серая зона (ФССП поручителя) -> проверили -> повторное «Рассмотреть»
 APPROVED_FSSP_LATER = "approved_fssp_later"  # одобрена, потом повторная проверка ФССП нашла долг
 GRAY_FSSP = "gray_fssp_not_checked"
@@ -47,7 +46,7 @@ WAITING = "waiting_review"  # стадия А пройдена, звонок е�
 OCR_FAILED = "ocr_failed"
 
 KIND_COUNTS: dict[str, int] = {
-    APPROVED: 54, APPROVED_ALT_TARIFF: 3, APPROVED_GUARANTOR: 3, APPROVED_FSSP_LATER: 1,
+    APPROVED: 57, APPROVED_GUARANTOR: 3, APPROVED_FSSP_LATER: 1,
     GRAY_FSSP: 8, GRAY_FSSP_LATER: 2, GRAY_GUARANTOR: 2, GRAY_PTI: 6, GRAY_BKI_OFF: 6, GRAY_SCORE: 12,
     GRAY_SCORE_OVERRIDE: 3,
     REJ_A_SANCTIONS: 4, REJ_A_BLACKLIST: 5, REJ_A_PASSPORT: 5,
@@ -60,7 +59,7 @@ KIND_COUNTS: dict[str, int] = {
 SHOWCASE_COUNTS: dict[str, int] = {kind: 1 for kind in KIND_COUNTS} | {APPROVED: 2}
 
 EXPECTED_STATUS: dict[str, str] = {
-    APPROVED: "approved", APPROVED_ALT_TARIFF: "approved", APPROVED_GUARANTOR: "approved",
+    APPROVED: "approved", APPROVED_GUARANTOR: "approved",
     APPROVED_FSSP_LATER: "approved",
     GRAY_FSSP: "gray_zone", GRAY_FSSP_LATER: "gray_zone", GRAY_GUARANTOR: "gray_zone", GRAY_PTI: "gray_zone",
     GRAY_BKI_OFF: "gray_zone", GRAY_SCORE: "gray_zone", GRAY_SCORE_OVERRIDE: "gray_zone",
@@ -144,7 +143,6 @@ class Deal:
     price: Decimal
     down_payment: Decimal
     term_months: int
-    tariff: str
     monthly_payment: Decimal  # как его посчитает fake_partner: (цена − взнос) / срок
 
     @property
@@ -239,7 +237,6 @@ def _pick_deal(rng: random.Random, kind: str) -> Deal:
         # Сумма рассрочки ниже минимальной (15 000): большой первый взнос.
         down = price - _round_to(rng.uniform(9500, 14500), 100)
         term = rng.choice((3, 6))
-        tariff = "standard"
     else:
         goods = rng.choice(GOODS)
         price = _round_to(rng.uniform(goods.price_min, goods.price_max), 500)
@@ -251,13 +248,8 @@ def _pick_deal(rng: random.Random, kind: str) -> Deal:
         # получить нужный ПДН: дорогая мебель — на длинный срок.
         min_term = math.ceil(float(price - down) / 45000)
         term = rng.choice([t for t in _TERMS if t >= min_term] or [24])
-        tariff = "advantageous" if down_share >= 0.2 else "standard"
-        if kind == APPROVED_ALT_TARIFF:
-            # «Выгодный» требует взнос от 20% — заявлен с 10%, лимиты предложат «Базовый».
-            tariff = "advantageous"
-            down = _round_to(float(price) * 0.1, 500)
     monthly = ((price - down) / Decimal(term)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return Deal(goods=goods, price=price, down_payment=down, term_months=term, tariff=tariff,
+    return Deal(goods=goods, price=price, down_payment=down, term_months=term,
                 monthly_payment=monthly)
 
 
@@ -503,7 +495,7 @@ def _fill_stage_b(app: DemoApplication, rng: random.Random, people: PeopleFactor
     # именно из-за непроверенного ФССП, и части прочих (оператор не всегда
     # успевает до звонка — на одобрение это не влияет, только у тех, кто
     # одобрился бы).
-    would_approve = kind in (APPROVED, APPROVED_ALT_TARIFF, APPROVED_GUARANTOR, APPROVED_FSSP_LATER,
+    would_approve = kind in (APPROVED, APPROVED_GUARANTOR, APPROVED_FSSP_LATER,
                              GRAY_GUARANTOR)
     if would_approve:
         app.fssp_applicant_before_review = True

@@ -771,7 +771,6 @@ class DecisionOut(BaseModel):
     score_source: str | None
     approved_amount: Decimal | None
     approved_term: int | None
-    offered_tariff: str | None
     required_down_pay: Decimal | None
     ruleset_version_id: UUID
     created_at: datetime
@@ -795,14 +794,14 @@ class DecisionOut(BaseModel):
     # снимке, см. compute_declared_pti_features); "no_credit_history" — КИ не
     # получена (решение до/без БКИ), а ПДН по ТЗ — по фактическим обязательствам.
     # T21: "no_installment" — неизвестен платёж по нашей рассрочке (заказчик
-    # не прислал deal.monthly_payment и у тарифа нет markup_pct в правилах).
+    # не прислал deal.monthly_payment и в правилах не задана наценка).
     pti_status: Literal["computed", "no_income", "no_installment", "no_credit_history"] | None
     # Число действующих кредитов по КИ (features.bki_active_contracts_count) —
     # объясняет ПДН 0%: «действующих кредитов нет».
     bki_active_contracts_count: int | None
     # T21: платёж по нашей рассрочке, вошедший в ПДН, и откуда он: "partner"
     # (deal.monthly_payment из /review) или "tariff" (расчёт по наценке из
-    # правил — карточка помечает «рассчитан по тарифу»). None — старое решение
+    # правил — карточка помечает «рассчитан нами»). None — старое решение
     # (ПДН без рассрочки) или платёж неизвестен.
     installment_payment: Decimal | None
     installment_payment_source: Literal["partner", "tariff"] | None
@@ -1060,7 +1059,6 @@ class ApplicationDetail(BaseModel):
     goods_price: Decimal
     down_payment: Decimal
     term_months: int
-    tariff: str
     requested_amount: Decimal
     submitted_at: datetime
     decisions: list[DecisionOut]
@@ -1469,7 +1467,7 @@ async def get_application(
                 reason_text=reason_text,
                 score=d.score, score_source=d.score_source,
                 approved_amount=d.approved_amount, approved_term=d.approved_term,
-                offered_tariff=d.offered_tariff, required_down_pay=d.required_down_pay,
+                required_down_pay=d.required_down_pay,
                 ruleset_version_id=d.ruleset_version_id, created_at=d.created_at,
                 score_auto_approve_above=approve_above, score_auto_reject_below=reject_below, pti_max=pti_max,
                 pti=pti, pti_status=pti_status, bki_active_contracts_count=active_contracts,
@@ -1492,7 +1490,7 @@ async def get_application(
         source=application.source,
         status=application.status, client_name=client_name, goods_name=application.goods_name,
         goods_price=application.goods_price, down_payment=application.down_payment,
-        term_months=application.term_months, tariff=application.tariff,
+        term_months=application.term_months,
         requested_amount=application.requested_amount, submitted_at=application.submitted_at,
         decisions=decisions_out,
         checks=[

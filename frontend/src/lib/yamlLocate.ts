@@ -1,5 +1,5 @@
 // Поиск места в тексте YAML по пути из справочника полей («bki.cache_days»,
-// «tariffs.*.markup_pct», «matrix[].when», «checks.<источник>.status»).
+// «limits.fallback_markup_pct», «matrix[].when», «checks.<источник>.status»).
 // Сначала — по вложенности ключей; если такого ключа в конфиге нет (поля
 // заявки вроде features.pti — это не ключи YAML, а значения field:), — по
 // строке «field: …», затем по имени последнего ключа. null — в тексте нет.

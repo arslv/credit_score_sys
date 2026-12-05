@@ -193,7 +193,7 @@ class ScoringIn(BaseModel):
     goodsName: str | None = None
     tariff: str | None = None
     # T21: ежемесячный платёж по рассрочке из их графика; без него —
-    # запасной расчёт по тарифу из правил.
+    # запасной расчёт по наценке из правил.
     monthlyPayment: Decimal | None = Field(default=None, gt=0)
     employment: EmploymentIn | None = None
     contacts: list[ContactIn] = Field(default_factory=list)

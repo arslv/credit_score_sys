@@ -660,7 +660,7 @@ async def test_versions_list_describes_typed_changes_between_versions(admin_clie
 async def test_simulation_applies_installment_pti_to_pre_t21_snapshots(admin_client, session_factory, active_ruleset):
     """T21: ПДН теперь включает платёж по нашей рассрочке — изменение формулы,
     а не порога. Снимки стадии Б до T21 посчитаны без него, поэтому симуляция
-    кандидата С наценками тарифов досчитывает платёж (по сделке и доходу из
+    кандидата с наценкой (limits.fallback_markup_pct) досчитывает платёж (по сделке и доходу из
     снимка анкеты) — иначе «проверить на истории» показал бы 0 изменений.
     Активная версия без наценок (как до T21) считает по снимку как есть.
 
@@ -678,8 +678,7 @@ async def test_simulation_applies_installment_pti_to_pre_t21_snapshots(admin_cli
 
     candidate = load_config(active_ruleset)
     raw_without_markups = candidate.model_dump(mode="json")
-    for tariff in raw_without_markups["tariffs"].values():
-        tariff["markup_pct"] = None
+    raw_without_markups["limits"]["fallback_markup_pct"] = None
     raw_without_markups["effective_from"] = date.today().isoformat()
 
     async with session_factory() as session:
@@ -691,7 +690,7 @@ async def test_simulation_applies_installment_pti_to_pre_t21_snapshots(admin_cli
             {"goods": {"sharia_allowed": True}, "score": 780, "amount": 45000.0, "is_repeat": False,
              "declared_pti": 0.2, "declared_pti_exceeds_max": False, "features": {"pti": 0.52}},
         )
-        payload_raw = {"stage_b": {"deal": {"tariff": "standard"}, "income": {"declared_monthly": "100000"}}}
+        payload_raw = {"stage_b": {"deal": {}, "income": {"declared_monthly": "100000"}}}
         session.add(
             ExternalSnapshot(
                 application_id=application.id, stage="B", payload_raw=payload_raw,

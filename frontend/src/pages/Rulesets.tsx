@@ -168,7 +168,7 @@ const QUICK_FIELDS: QuickField[] = [
   },
   {
     key: "amount_max", label: "Макс. сумма", section: "limits", unit: "₽",
-    help: "Больше — отказ, если не подходит другой тариф.",
+    help: "Больше — отказ.",
     min: 0, max: 100_000_000,
     get: (c) => c?.limits?.amount_max, set: (c, v) => { c.limits.amount_max = v; },
   },
@@ -619,7 +619,7 @@ export function RulesetsPage() {
             </section>
           ))}
           <p className="rules-more">
-            Остальное — стоп-факторы, матрица особых условий, тарифы, источники — в экспертном режиме ниже.
+            Остальное — стоп-факторы, матрица особых условий, источники — в экспертном режиме ниже.
           </p>
         </div>
 

@@ -211,10 +211,8 @@ export function ApplicationDetailPage() {
     goodsCategory: app.goods_category,
     downPayment: app.down_payment,
     termMonths: app.term_months,
-    tariff: app.tariff,
     approvedAmount: latestDecision?.approved_amount ?? null,
     approvedTerm: latestDecision?.approved_term ?? null,
-    approvedTariff: latestDecision?.offered_tariff ?? null,
     approvedDownPay: latestDecision?.required_down_pay ?? null,
     installmentPayment: latestDecision?.installment_payment ?? null,
     installmentSource: latestDecision?.installment_payment_source ?? null,
@@ -354,7 +352,7 @@ export function ApplicationDetailPage() {
   const dealLines: { label: string; value: string }[] = [
     { label: "Цена товара", value: price > 0 ? rub(price) : "" },
     { label: "Первый взнос", value: price > 0 ? rub(down) : "" },
-    // Наценка не бывает меньше нуля (платёж по тарифу округлён).
+    // Наценка не бывает меньше нуля (платёж округлён).
     { label: "Наценка", value: totalCost != null && price > 0 ? rub(Math.max(0, totalCost - price)) : "" },
     { label: "Стоимость", value: totalCost != null ? rub(totalCost) : "" },
     { label: "Ежемесячно", value: monthly != null ? rub(monthly) : "" },
@@ -576,7 +574,7 @@ export function ApplicationDetailPage() {
           <summary>
             <h2 className="more__name">Условия сделки</h2>
             <span className="more__hint">
-              {dealBlock.length > 0 ? "товар, взнос, срок и тариф, платёж" : "появятся, когда CRM пришлёт сделку"}
+              {dealBlock.length > 0 ? "товар, взнос, срок, платёж" : "появятся, когда CRM пришлёт сделку"}
             </span>
           </summary>
           <div className="more__body">

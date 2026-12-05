@@ -161,7 +161,7 @@ def _stage_b_payload(payload: ManualApplicationIn) -> dict:
     total_cost = payload.goods_price + payload.markup if payload.markup is not None else None
     if monthly is None and total_cost is not None:
         # Платёж из наценки: (стоимость − первый взнос) / срок — точнее, чем
-        # запасной расчёт по тарифу.
+        # запасной расчёт по наценке из правил.
         monthly = ((total_cost - payload.down_payment) / payload.term_months).quantize(Decimal("0.01"))
     return {
         "deal": {

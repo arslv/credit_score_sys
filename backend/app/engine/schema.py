@@ -80,6 +80,11 @@ class LimitsConfig(BaseModel):
     # действует только ручная проверка из soft_rules.
     pti_max_applies_to_credit_history: bool = False
     declared_income_cap: Decimal
+    # Наценка — доля от суммы рассрочки (0.2 = 20%): запасной расчёт платежа
+    # по рассрочке для ПДН, когда CRM не прислала deal.monthly_payment.
+    # Раньше жила в тарифах (убраны 05.12.2026). None — версии правил до этого:
+    # берётся наценка «Базового» тарифа из их tariffs.
+    fallback_markup_pct: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _check_ranges(self) -> "LimitsConfig":
@@ -125,13 +130,10 @@ class BkiConfig(BaseModel):
 
 
 class TariffConfig(BaseModel):
-    """Один тариф из ТЗ («Тарифы»): требование по первому взносу и, для
-    «Постоянному клиенту», обязательность is_repeat.
-
-    markup_pct (T21) — наценка мурабахи доля от суммы рассрочки (0.2 = 20%):
-    ЗАПАСНОЙ расчёт ежемесячного платежа по нашей рассрочке для ПДН, когда
-    заказчик не прислал deal.monthly_payment в /review. None — наценка
-    тарифа не задана (старые версии правил): платёж по тарифу не считаем."""
+    """Тариф из версий правил до 05.12.2026 (тарифы убраны — решение
+    владельца). Только чтобы старые версии из истории читались; в расчётах
+    не участвует, кроме markup_pct «Базового» — см.
+    RulesetConfig.installment_markup_pct."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -375,10 +377,10 @@ class RulesetConfig(BaseModel):
     stage_b_pre_bki: list[RuleDef] = Field(default_factory=list)
     soft_rules: list[RuleDef] = Field(default_factory=list)
     limits: LimitsConfig
-    tariffs: dict[str, TariffConfig]
-    # Тариф, если CRM его не прислала (в их анкете тарифа нет — решение
-    # владельца: тарифами не пользуемся). Без него такая заявка на стадии Б
-    # получала отказ UNKNOWN_TARIFF. None — как раньше.
+    # Тарифы убраны (решение владельца 05.12.2026). Ключи остаются
+    # необязательными, чтобы читались версии правил из истории; на решение
+    # не влияют.
+    tariffs: dict[str, TariffConfig] = Field(default_factory=dict)
     default_tariff: str | None = None
     stage_b_completeness: StageBCompletenessConfig
     bki: BkiConfig
@@ -401,18 +403,14 @@ class RulesetConfig(BaseModel):
     person_checks: PersonChecksConfig | None = None
 
 
-    @model_validator(mode="after")
-    def _default_tariff_known(self) -> "RulesetConfig":
-        if self.default_tariff is not None and self.default_tariff not in self.tariffs:
-            raise ValueError(f"default_tariff «{self.default_tariff}» нет среди tariffs")
-        return self
-
-    def tariff_for(self, requested: str | None) -> str | None:
-        """Тариф заявки для расчётов: присланный CRM, если он есть в правилах,
-        иначе default_tariff (если задан), иначе присланный как есть."""
-        if requested in self.tariffs:
-            return requested
-        return self.default_tariff or requested
+    def installment_markup_pct(self) -> float | None:
+        """Наценка для запасного расчёта платежа: limits.fallback_markup_pct;
+        у версий до 05.12.2026 — markup_pct тарифа по умолчанию («Базовый»).
+        None — наценка не задана: платёж без данных CRM не считаем."""
+        if self.limits.fallback_markup_pct is not None:
+            return self.limits.fallback_markup_pct
+        legacy = self.tariffs.get(self.default_tariff or "standard")
+        return legacy.markup_pct if legacy is not None else None
 
 
 def parse_ruleset(raw: dict[str, Any]) -> RulesetConfig:

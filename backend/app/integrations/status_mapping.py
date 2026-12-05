@@ -79,7 +79,8 @@ def _display_value(value: Any) -> Any:
 def _rule_context(rule: dict[str, Any]) -> dict[str, Any]:
     """actual/expected — уже готовые к показу (см. _display_value);
     actual_pct/expected_pct — те же значения в процентах, для правил вида
-    ПДН (доля 0..1), доступны только когда исходное значение числовое."""
+    ПДН (доля 0..1); actual_rub/expected_rub — суммы с пробелами между
+    разрядами. Доступны только когда исходное значение числовое."""
     context: dict[str, Any] = {
         "actual": _display_value(rule.get("actual")),
         "expected": _display_value(rule.get("expected")),
@@ -90,6 +91,8 @@ def _rule_context(rule: dict[str, Any]) -> dict[str, Any]:
         raw = rule.get(key)
         if isinstance(raw, (int, float)) and not isinstance(raw, bool):
             context[f"{key}_pct"] = round(raw * 100)
+            # Суммы в рублях — с пробелами между разрядами: «612 000».
+            context[f"{key}_rub"] = f"{_display_value(float(raw)):,}".replace(",", " ")
     return context
 
 

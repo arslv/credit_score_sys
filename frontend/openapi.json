@@ -3245,10 +3245,6 @@
             "type": "integer",
             "title": "Term Months"
           },
-          "tariff": {
-            "type": "string",
-            "title": "Tariff"
-          },
           "requested_amount": {
             "type": "string",
             "title": "Requested Amount"
@@ -3446,7 +3442,6 @@
           "goods_price",
           "down_payment",
           "term_months",
-          "tariff",
           "requested_amount",
           "submitted_at",
           "decisions",
@@ -5433,17 +5428,6 @@
             ],
             "title": "Approved Term"
           },
-          "offered_tariff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Offered Tariff"
-          },
           "required_down_pay": {
             "anyOf": [
               {
@@ -5578,7 +5562,6 @@
           "score_source",
           "approved_amount",
           "approved_term",
-          "offered_tariff",
           "required_down_pay",
           "ruleset_version_id",
           "created_at",

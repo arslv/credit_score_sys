@@ -236,12 +236,20 @@ def test_yaml_with_typo_key_raises_validation_error(tmp_path):
     assert "fielld" in str(exc_info.value) or "field" in str(exc_info.value)
 
 
-def test_default_tariff_must_be_known_and_fills_missing_tariff():
+def test_tariffs_removed_markup_from_limits_and_legacy_versions_still_read():
+    """Тарифы убраны (решение владельца 05.12.2026): в файле правил их нет,
+    наценка — limits.fallback_markup_pct. Версии из истории с тарифами
+    по-прежнему читаются; наценка у них — от «Базового»."""
     raw = yaml.safe_load(DEV_RULESET_PATH.read_text(encoding="utf-8"))
+    assert "tariffs" not in raw and "default_tariff" not in raw
     config = parse_ruleset(raw)
-    assert config.tariff_for("unknown") == config.default_tariff == "standard"  # CRM тариф не прислала
-    assert config.tariff_for("advantageous") == "advantageous"  # присланный и известный — как есть
+    assert config.installment_markup_pct() == raw["limits"]["fallback_markup_pct"]
 
-    with pytest.raises(ValidationError, match="default_tariff"):
-        parse_ruleset({**raw, "default_tariff": "no_such_tariff"})
-    assert parse_ruleset({**raw, "default_tariff": None}).tariff_for("unknown") == "unknown"
+    legacy_limits = {k: v for k, v in raw["limits"].items() if k != "fallback_markup_pct"}
+    legacy = parse_ruleset({
+        **raw, "limits": legacy_limits, "default_tariff": "standard",
+        "tariffs": {"standard": {"down_payment_min_pct": 0.0, "markup_pct": 0.1}, "advantageous": {"down_payment_min_pct": 0.2}},
+    })
+    assert legacy.installment_markup_pct() == 0.1
+    assert parse_ruleset({**raw, "limits": legacy_limits}).installment_markup_pct() is None
+

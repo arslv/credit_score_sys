@@ -1112,8 +1112,6 @@ export interface components {
             down_payment: string;
             /** Term Months */
             term_months: number;
-            /** Tariff */
-            tariff: string;
             /** Requested Amount */
             requested_amount: string;
             /**
@@ -1820,8 +1818,6 @@ export interface components {
             approved_amount: string | null;
             /** Approved Term */
             approved_term: number | null;
-            /** Offered Tariff */
-            offered_tariff: string | null;
             /** Required Down Pay */
             required_down_pay: string | null;
             /**

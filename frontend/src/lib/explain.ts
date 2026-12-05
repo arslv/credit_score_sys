@@ -105,8 +105,8 @@ function ptiComparison(d: DecisionForExplain): Comparison | null {
       ? `порога ручной проверки ${percent(threshold)}`
       : `порога отказа ${percent(threshold)}`;
   // T21: ПДН включает платёж по нашей рассрочке — так и пишем, с суммой;
-  // если он посчитан по тарифу из правил, а не пришёл от заказчика, — помечаем.
-  // T22: откуда платёж (по тарифу / от заказчика) — в строке «Платёж в месяц»
+  // если он посчитан нами по наценке из правил, а не пришёл из CRM, — помечаем.
+  // T22: откуда платёж (наш расчёт / из CRM) — в строке «Платёж в месяц»
   // блока «Сделка», здесь не повторяем.
   const installmentNote =
     d.installment_payment != null ? `с учётом платежа по рассрочке ${formatAmount(d.installment_payment)} ₽` : "";
@@ -136,7 +136,7 @@ function ptiComparison(d: DecisionForExplain): Comparison | null {
 function ptiUnknown(d: DecisionForExplain): string | null {
   if (d.pti_status === "no_income") return "ПДН: не вычислимо (нет данных о доходе)";
   if (d.pti_status === "no_installment") {
-    return "ПДН: не вычислимо (нет платежа по рассрочке — CRM его не прислала, у тарифа нет наценки в правилах)";
+    return "ПДН: не вычислимо (нет платежа по рассрочке — CRM его не прислала, наценка в правилах не задана)";
   }
   if (d.pti_status === "no_credit_history") return "ПДН: не вычислимо (кредитная история не получена)";
   return null;

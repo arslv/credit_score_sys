@@ -1,84 +1,65 @@
-"""Лимиты сделки и альтернативный тариф (T10, ТЗ «Тарифы» + «Лимиты сделки»).
-Чистая функция: не отказ, если выбранный тариф не проходит, а проходит
-другой — предложение alternative-тарифа с нужным первым взносом. Только по
-лимитам (сумма/срок), без учёта риска — риск-логика добавится в T11."""
+"""Лимиты сделки (ТЗ, «Лимиты сделки»): срок и сумма в рассрочку.
 
-from dataclasses import dataclass
+Тарифы убраны (решение владельца 05.12.2026): CRM тариф не присылает, у
+«Базового» взнос 0%, а лимит суммы у всех тарифов общий — подбор другого
+тарифа ничего не менял, а причина отказа звучала как «не проходит ни по
+одному тарифу». Теперь отказ называет, что именно вне лимита, с фактическим
+значением и порогом (сработавшее «правило» — для текста оператору, см.
+config/status_mapping.yaml, reason_notes)."""
+
+from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 
-from app.engine.schema import LimitsConfig, TariffConfig
+from app.engine.schema import LimitsConfig
 
 
 @dataclass(frozen=True)
 class DealLimitsOutcome:
     passed: bool
-    tariff: str | None = None
-    required_down_pay: Decimal | None = None
-    is_alternative: bool = False
     reason_code: str | None = None
+    # Сработавшие лимиты в виде сериализованных правил (как у движка правил):
+    # id, field, op, expected, actual, reason — текст оператору по reason.
+    triggered_rules: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _meets_down_payment(down_payment: Decimal, goods_price: Decimal, min_pct: float) -> bool:
-    if goods_price <= 0:
-        return False
-    return down_payment >= goods_price * Decimal(str(min_pct))
-
-
-def _tariff_fits(
-    *,
-    tariff: str,
-    down_payment: Decimal,
-    goods_price: Decimal,
-    is_repeat: bool,
-    limits: LimitsConfig,
-    tariffs: dict[str, TariffConfig],
-) -> bool:
-    config = tariffs[tariff]
-    if config.requires_repeat_client and not is_repeat:
-        return False
-    if not _meets_down_payment(down_payment, goods_price, config.down_payment_min_pct):
-        return False
-    financed_amount = goods_price - down_payment
-    return limits.amount_min <= financed_amount <= limits.amount_max
+def _rule(rule_id: str, field_name: str, op: str, expected: Any, actual: Any, reason: str) -> dict[str, Any]:
+    return {
+        "id": rule_id, "field": field_name, "op": op, "expected": expected, "actual": actual,
+        "reason": reason, "action": "reject", "freeze": False,
+    }
 
 
 def evaluate_deal_limits(
-    *,
-    requested_tariff: str,
-    goods_price: Decimal,
-    down_payment: Decimal,
-    term_months: int,
-    is_repeat: bool,
-    limits: LimitsConfig,
-    tariffs: dict[str, TariffConfig],
+    *, goods_price: Decimal, down_payment: Decimal, term_months: int, limits: LimitsConfig,
 ) -> DealLimitsOutcome:
-    """financed_amount = goods_price - down_payment — первый взнос уменьшает
-    финансируемую сумму, поэтому больший взнос может провести сделку под
-    лимит суммы даже там, где по запрошенному тарифу сумма его превышала."""
-    if term_months < limits.term_min or term_months > limits.term_max:
-        return DealLimitsOutcome(passed=False, reason_code="TERM_OUT_OF_RANGE")
+    """Сумма в рассрочку = цена − первый взнос; она и срок должны быть в
+    пределах limits. Нарушение — отказ: срок — TERM_OUT_OF_RANGE, сумма —
+    AMOUNT_OUT_OF_RANGE, в triggered_rules — что именно и насколько."""
+    if term_months < limits.term_min:
+        return DealLimitsOutcome(
+            passed=False, reason_code="TERM_OUT_OF_RANGE",
+            triggered_rules=[_rule("term_min", "deal.term_months", "gte", limits.term_min, term_months, "TERM_BELOW_MIN")],
+        )
+    if term_months > limits.term_max:
+        return DealLimitsOutcome(
+            passed=False, reason_code="TERM_OUT_OF_RANGE",
+            triggered_rules=[_rule("term_max", "deal.term_months", "lte", limits.term_max, term_months, "TERM_ABOVE_MAX")],
+        )
 
-    if requested_tariff not in tariffs:
-        return DealLimitsOutcome(passed=False, reason_code="UNKNOWN_TARIFF")
-
-    if _tariff_fits(
-        tariff=requested_tariff, down_payment=down_payment, goods_price=goods_price,
-        is_repeat=is_repeat, limits=limits, tariffs=tariffs,
-    ):
-        return DealLimitsOutcome(passed=True, tariff=requested_tariff, required_down_pay=down_payment)
-
-    best: tuple[str, Decimal] | None = None
-    for name, config in tariffs.items():
-        candidate_down_pay = max(down_payment, goods_price * Decimal(str(config.down_payment_min_pct)))
-        if _tariff_fits(
-            tariff=name, down_payment=candidate_down_pay, goods_price=goods_price,
-            is_repeat=is_repeat, limits=limits, tariffs=tariffs,
-        ):
-            if best is None or candidate_down_pay < best[1]:
-                best = (name, candidate_down_pay)
-
-    if best is not None:
-        name, down_pay = best
-        return DealLimitsOutcome(passed=True, tariff=name, required_down_pay=down_pay, is_alternative=True)
-
-    return DealLimitsOutcome(passed=False, reason_code="LIMITS_NOT_MET")
+    financed = goods_price - down_payment
+    if financed < limits.amount_min:
+        return DealLimitsOutcome(
+            passed=False, reason_code="AMOUNT_OUT_OF_RANGE",
+            triggered_rules=[
+                _rule("amount_min", "deal.financed_amount", "gte", float(limits.amount_min), float(financed), "AMOUNT_BELOW_MIN"),
+            ],
+        )
+    if financed > limits.amount_max:
+        return DealLimitsOutcome(
+            passed=False, reason_code="AMOUNT_OUT_OF_RANGE",
+            triggered_rules=[
+                _rule("amount_max", "deal.financed_amount", "lte", float(limits.amount_max), float(financed), "AMOUNT_ABOVE_MAX"),
+            ],
+        )
+    return DealLimitsOutcome(passed=True)

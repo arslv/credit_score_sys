@@ -73,23 +73,20 @@ export function dealRows(input: {
   goodsCategory: string | null;
   downPayment: string;
   termMonths: number;
-  tariff: string;
   approvedAmount: string | null;
   approvedTerm: number | null;
-  approvedTariff: string | null;
   approvedDownPay?: string | null;
   // T22: платёж по рассрочке, вошедший в ПДН последнего решения стадии Б.
   installmentPayment?: string | null;
   installmentSource?: string | null;
 }): CardRow[] {
   // T18: параметры сделки приходят только с /review (стадия Б); до этого в
-  // заявке заглушки (цена 0, срок 0, тариф "unknown") — их не показываем.
+  // заявке заглушки (цена 0, срок 0) — их не показываем.
   const dealKnown = input.termMonths > 0;
   return present([
     { label: "Товар", value: dealKnown ? `${input.goodsName}, ${formatAmount(input.goodsPrice)} ₽` : "" },
     { label: "Категория товара", value: input.goodsCategory ?? "" },
     { label: "Первый взнос", value: dealKnown ? `${formatAmount(input.downPayment)} ₽` : "" },
-    // Тарифами не пользуемся (решение владельца 02.11.2026) — только срок.
     { label: "Срок", value: dealKnown ? `${input.termMonths} мес.` : "" },
     {
       label: "Платёж в месяц",

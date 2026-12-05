@@ -149,7 +149,7 @@ test("карточка серой зоны: исход — цветом, без 
   await expect(page.getByText(/Сработавшие/)).toHaveCount(0);
   await expect(page.getByTestId("decision-causes")).toHaveCount(0);
 
-  // T22: платёж по рассрочке — в «Сделке», с пометкой, что рассчитан по тарифу.
+  // T22: платёж по рассрочке — в «Сделке», с пометкой, что рассчитан нами.
   await expect(page.locator(".kv-row", { hasText: "Платёж в месяц" })).toContainText(
     `${formatAmount("4500")} ₽ (рассчитан нами, не из CRM)`,
   );

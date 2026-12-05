@@ -4,7 +4,7 @@
 
 Область действия — намеренно только сам движок правил (app.engine.rules):
 evaluate_hard_stops (стадия А) -> evaluate_stage_b_pre_bki -> evaluate_financial
-(стадия Б). Лимиты сделки/тарифы, согласие на КИ, поручитель и внешние
+(стадия Б). Лимиты сделки, согласие на КИ, поручитель и внешние
 проверки НЕ переигрываются — это отдельная орбита конвейера (limits.py,
 guarantor-логика в stage_b_pipeline.py), не "правила" в смысле этого экрана,
 и часть из них не восстановима из одних только сохранённых признаков без
@@ -178,14 +178,14 @@ async def _latest_stage_b_payloads(session: AsyncSession, application_ids: list[
 
 def _stage_b_features_for(config: RulesetConfig, features_b: dict | None, application, stage_b_payload: dict | None):
     """T21: ПДН включает платёж по нашей рассрочке. Снимки до T21 посчитаны
-    без него — досчитываем по правилам ЭТОЙ версии (наценки тарифа) так же,
+    без него — досчитываем по правилам ЭТОЙ версии (наценка) так же,
     как посчитал бы конвейер, иначе смена формулы на истории была бы невидна."""
     if features_b is None or stage_b_payload is None:
         return features_b
     installment, source = compute_installment_payment(
         partner_monthly_payment=(stage_b_payload.get("deal") or {}).get("monthly_payment"),
         goods_price=application.goods_price, down_payment=application.down_payment,
-        term_months=application.term_months, tariff=application.tariff, tariffs=config.tariffs,
+        term_months=application.term_months, markup_pct=config.installment_markup_pct(),
     )
     income, _obligations = parse_declared_income_and_obligations(
         stage_b_payload.get("income") or {}, stage_b_payload.get("obligations") or {}
@@ -243,7 +243,7 @@ async def run_simulation(
         await session.execute(
             select(
                 Application.id, Application.external_id, Application.client_id, Application.goods_price,
-                Application.down_payment, Application.term_months, Application.tariff,
+                Application.down_payment, Application.term_months,
             )
             .order_by(Application.submitted_at.desc())
             .limit(sample_size)

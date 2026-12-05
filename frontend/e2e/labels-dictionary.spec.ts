@@ -15,7 +15,6 @@ import {
   employmentLabel,
   genderLabel,
   stageLabel,
-  tariffLabel,
 } from "../src/lib/labels";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -49,15 +48,11 @@ test("подписи решений: первые проверки пройде�
   expect(stageLabel("B")).toBe("Б");
 });
 
-test("пол, занятость, тариф, статус договора — по-русски, неизвестное — без сырого кода", () => {
+test("пол, занятость, статус договора — по-русски, неизвестное — без сырого кода", () => {
   expect(genderLabel("male")).toBe("Мужской");
   expect(genderLabel("female")).toBe("Женский");
   expect(employmentLabel("employed")).toBe("Работает по найму");
   expect(employmentLabel("some_unknown_code")).toBe("—");
-  expect(tariffLabel("standard")).toBe("стандартный");
-  // T23: «Выгодный» в карточке выводился прочерком.
-  expect(tariffLabel("advantageous")).toBe("выгодный");
-  expect(tariffLabel("repeat_client")).toBe("постоянному клиенту");
   expect(contractStatusLabel("defaulted")).toBe("Дефолт");
 });
 

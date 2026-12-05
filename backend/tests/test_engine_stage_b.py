@@ -347,54 +347,30 @@ async def test_unknown_goods_category_code_does_not_auto_reject(
         assert snapshot.features["goods"]["category_found"] is False
 
 
-async def test_limits_exceeded_on_requested_tariff_offers_alternative(
+async def test_amount_above_max_rejects_naming_amount_and_limit(
     partner_admin, partner_client, storage, session_factory, active_ruleset
 ):
-    external_id, application_id = await _prepare_application_at_stage_b(
-        partner_admin, partner_client, storage, session_factory,
-        goods_price=550000.0, down_payment=0.0, tariff="standard",
-    )
-
-    final_status = await run_stage_b(
-        session_factory, application_id, partner_client=partner_client,
-    )
-
-    assert final_status == "gray_zone"  # предложение сохранилось, но БКИ не подключено
-
-    async with session_factory() as session:
-        snapshot = (
-            await session.execute(
-                select(FeatureSnapshot).where(FeatureSnapshot.application_id == application_id, FeatureSnapshot.stage == "B")
-            )
-        ).scalar_one()
-        assert snapshot.features["tariff_offer"]["tariff"] == "advantageous"
-
-    # В тексте для CRM — нужный взнос, без названия тарифа (тарифами не пользуемся).
-    comments = await _all_sent_texts(partner_admin, external_id)
-    assert "первый взнос от" in comments and "advantageous" not in comments
-
-
-async def test_limits_exceeded_for_every_tariff_rejects(
-    partner_admin, partner_client, storage, session_factory, active_ruleset
-):
-    # T21: ПДН включает платёж по рассрочке — на 10 млн это ~833 тыс. ₽/мес.,
-    # и заявленный ПДН (фильтр ДО лимитов) отказал бы раньше. Тест — про
-    # лимиты, поэтому доход такой, что ПДН проходит.
+    """Тарифы убраны (05.12.2026): сумма в рассрочку выше максимума — отказ,
+    и в тексте для CRM — сколько и какой предел, а не «ни по одному тарифу»."""
     external_id, application_id = await _prepare_application_at_stage_b(
         partner_admin, partner_client, storage, session_factory,
         stage_b_payload={**_DEFAULT_STAGE_B_PAYLOAD, "income": {"declared_monthly": "100000000"}},
-        goods_price=10000000.0, down_payment=0.0, tariff="standard",
+        goods_price=700000.0, down_payment=88000.0,
     )
 
     final_status = await run_stage_b(session_factory, application_id, partner_client=partner_client)
 
     assert final_status == "rejected_b"
-
     async with session_factory() as session:
         decision = (
             await session.execute(select(Decision).where(Decision.application_id == application_id))
         ).scalar_one()
-        assert decision.reason_code == "LIMITS_NOT_MET"
+        assert decision.reason_code == "AMOUNT_OUT_OF_RANGE"
+        assert decision.triggered_rules[0]["reason"] == "AMOUNT_ABOVE_MAX"
+
+    comments = await _all_sent_texts(partner_admin, external_id)
+    assert "Сумма в рассрочку 612 000 ₽ больше максимума 500 000 ₽." in comments
+    assert "тариф" not in comments
 
 
 async def test_missing_bki_consent_is_gray_zone_not_reject(
@@ -594,7 +570,6 @@ async def test_bki_approve_with_good_history_and_sufficient_score(
         assert decision.score == Decimal("780.00")
         assert decision.score_source == "bki_score"
         assert decision.approved_amount == application.requested_amount
-        assert decision.offered_tariff == "standard"
         assert decision.required_down_pay == application.down_payment
 
     decision_sent = await _last_decision(partner_admin, external_id)
@@ -695,7 +670,6 @@ async def test_bki_reject_even_when_matrix_requires_down_payment(
         ).scalar_one()
         assert decision.outcome == "reject"
         assert decision.required_down_pay is None
-        assert decision.offered_tariff is None
 
 
 async def test_risk_tariff_down_payment_required_when_actual_payment_insufficient(
@@ -730,7 +704,6 @@ async def test_risk_tariff_down_payment_required_when_actual_payment_insufficien
         assert decision.outcome == "manual_review"
         assert decision.reason_code == "RISK_TARIFF_DOWN_PAYMENT_REQUIRED"
         assert decision.required_down_pay == Decimal("12000.00")  # 20% от 60000
-        assert decision.offered_tariff == "standard"
 
     decision_sent = await _last_decision(partner_admin, external_id)
     assert "12000" in decision_sent["reason"]
@@ -1162,12 +1135,12 @@ async def test_partner_monthly_payment_from_review_is_used_in_pti(
     assert card["installment_payment_source"] == "partner"
 
 
-async def test_unknown_tariff_counts_by_default_tariff(
+async def test_tariff_from_crm_is_ignored(
     admin_client, partner_admin, partner_client, storage, session_factory, active_ruleset
 ):
-    """CRM тариф не присылает (решение владельца 02.11.2026 — тарифами не
-    пользуемся): платёж по рассрочке считается по default_tariff из правил,
-    а не «не вычислимо», и заявка не получает отказ «неизвестный тариф»."""
+    """Тарифов нет (решение владельца 05.12.2026): присланный CRM тариф
+    ни на что не влияет — платёж по рассрочке считается по наценке из
+    limits, а не «не вычислимо», и отказа «неизвестный тариф» нет."""
     payload = {**_DEFAULT_STAGE_B_PAYLOAD, "deal": {**_DEFAULT_STAGE_B_PAYLOAD["deal"], "tariff": "no_such_tariff"}}
     _external_id, application_id = await _prepare_application_at_stage_b(
         partner_admin, partner_client, storage, session_factory, stage_b_payload=payload,

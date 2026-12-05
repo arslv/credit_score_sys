@@ -228,7 +228,9 @@ const REASON_CODE_LABELS: Record<string, string> = {
   PTI_TOO_HIGH: "Долговая нагрузка по КИ выше порога отказа",
   fssp_minor: "Долг по мелким исполнительным производствам",
   LIMITS_NOT_MET: "Сделка вне допустимых лимитов",
-  TERM_OUT_OF_RANGE: "Срок рассрочки вне диапазона",
+  AMOUNT_OUT_OF_RANGE: "Сумма в рассрочку вне лимитов",
+  TERM_OUT_OF_RANGE: "Срок рассрочки вне лимитов",
+  // Старые решения, до отмены тарифов (05.12.2026).
   UNKNOWN_TARIFF: "Тариф не найден в конфиге",
   BKI_CONSENT_MISSING_OR_EXPIRED: "Нет согласия на запрос БКИ",
   BKI_NOT_CONFIGURED: "БКИ не подключено",
@@ -322,7 +324,7 @@ export function checkResultLabel(source: string, status: string): string {
   return CHECK_STATUS_LABELS_BY_SOURCE[source]?.[status] ?? GENERIC_CHECK_STATUS_LABELS[status] ?? "—";
 }
 
-// Значения анкеты заказчика и OCR — из сырых данных (пол, занятость, тариф).
+// Значения анкеты заказчика и OCR — из сырых данных (пол, занятость).
 // Неизвестный код — «—» на экране; сам сырой код остаётся в «Подробностях».
 export function genderLabel(value: string | null | undefined): string {
   const v = (value ?? "").toLowerCase();
@@ -342,18 +344,6 @@ const EMPLOYMENT_LABELS: Record<string, string> = {
 
 export function employmentLabel(value: string | null | undefined): string {
   return (value && EMPLOYMENT_LABELS[value]) || "—";
-}
-
-// T23: все тарифы из config/rulesets/dev.yaml — раньше «Выгодный» в карточке
-// выводился прочерком.
-const TARIFF_LABELS: Record<string, string> = {
-  standard: "стандартный",
-  advantageous: "выгодный",
-  repeat_client: "постоянному клиенту",
-};
-
-export function tariffLabel(value: string | null | undefined): string {
-  return (value && TARIFF_LABELS[value]) || "—";
 }
 
 // T17, часть 5: шаги воронки аналитики (app/api/dashboard.py FunnelStepItem) —

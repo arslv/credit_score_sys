@@ -52,26 +52,27 @@ def parse_declared_income_and_obligations(income: dict, obligations: dict) -> tu
 
 
 INSTALLMENT_SOURCE_PARTNER = "partner"
+# Платёж посчитан нами по наценке из правил. Значение "tariff" — историческое
+# (раньше наценка была в тарифах), оно уже лежит в снимках признаков.
 INSTALLMENT_SOURCE_TARIFF = "tariff"
 
 
 def compute_installment_payment(
     *, partner_monthly_payment, goods_price: Decimal, down_payment: Decimal, term_months: int,
-    tariff: str, tariffs: dict,
+    markup_pct: float | None,
 ) -> tuple[Decimal | None, str | None]:
     """T21: ежемесячный платёж по НАШЕЙ рассрочке — для ПДН (ваше решение):
     1) deal.monthly_payment из /review — их система считает график с
        наценкой, это точная цифра;
-    2) иначе — по тарифу из правил: (цена − взнос) × (1 + markup_pct) / срок;
-    3) нет ни того, ни другого (тариф неизвестен или без markup_pct, срок 0)
+    2) иначе — по наценке из правил: (цена − взнос) × (1 + markup_pct) / срок;
+    3) нет ни того, ни другого (наценка не задана, срок 0)
        -> (None, None): ПДН «не вычислимо», а не занижен.
     Возвращает (платёж, источник: "partner" | "tariff" | None)."""
     partner = _decimal(partner_monthly_payment, default="-1")
     if partner > 0:
         return partner.quantize(Decimal("0.01")), INSTALLMENT_SOURCE_PARTNER
 
-    tariff_config = tariffs.get(tariff)
-    markup = getattr(tariff_config, "markup_pct", None)
+    markup = markup_pct
     if markup is None or term_months <= 0 or goods_price <= down_payment:
         return None, None
     payment = (goods_price - down_payment) * (Decimal("1") + Decimal(str(markup))) / Decimal(term_months)

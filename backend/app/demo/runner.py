@@ -365,7 +365,7 @@ class DemoSeeder:
         composed = _check(await self._fake_partner.post(f"/_test/compose-review/{app.external_id}", json={
             "goods_category_code": deal.goods.category_code,
             "goods_name": deal.goods.name, "goods_price": float(deal.price),
-            "down_payment": float(deal.down_payment), "term_months": deal.term_months, "tariff": deal.tariff,
+            "down_payment": float(deal.down_payment), "term_months": deal.term_months,
             "monthly_payment": float(deal.monthly_payment), "employment_type": app.employment_type,
             "employer": app.employer, "position": app.position, "contacts": app.contacts,
             "declared_monthly_income": float(app.declared_income),

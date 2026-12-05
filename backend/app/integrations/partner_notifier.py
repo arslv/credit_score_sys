@@ -7,8 +7,8 @@ PARTNER_OUTBOUND_TOKEN), см. docs/integration_contract.md.
 - POST {base}/v1/integration/scoring/result — решение стадии А или Б:
   статус, балл, причина текстом.
 
-Отдельного эндпоинта для комментариев у CRM нет — дополнительный текст
-(предложение другого тарифа) уходит в причине того же решения."""
+Отдельного эндпоинта для комментариев у CRM нет — весь текст для
+оператора уходит в причине решения."""
 
 from decimal import Decimal
 from typing import Any

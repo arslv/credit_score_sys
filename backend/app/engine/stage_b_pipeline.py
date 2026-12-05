@@ -2,7 +2,7 @@
 «Конвейер» -> «Стадия Б. После звонка»). Запускается по сигналу «Рассмотреть»
 — снимок анкеты уже лежит в external_snapshots(stage="B") благодаря T04
 (sync_applications). Дешёвые проверки до БКИ: полнота -> шариат + заявленный
-ПДН -> лимиты/тариф -> согласие на КИ -> поручитель (полный набор проверок
+ПДН -> лимиты -> согласие на КИ -> поручитель (полный набор проверок
 стадии А, включая внешние — тем же submit/poll-механизмом, что и заявитель в
 T09) -> запрос в БКИ (кэш/защита от двойной оплаты — app/engine/bki_cache.py)
 -> финансовые правила (app/engine/rules.evaluate_financial)."""
@@ -75,11 +75,11 @@ STAGE_B_FEATURE_SET_VERSION = "stage_b.v2"
 
 def _installment_payment(application, deal: dict, config) -> tuple[Decimal | None, str | None]:
     """Платёж по нашей рассрочке для ПДН: из /review (deal.monthly_payment),
-    иначе по тарифу заявки из правил — см. compute_installment_payment."""
+    иначе по наценке из правил — см. compute_installment_payment."""
     return compute_installment_payment(
         partner_monthly_payment=deal.get("monthly_payment"), goods_price=application.goods_price,
         down_payment=application.down_payment, term_months=application.term_months,
-        tariff=config.tariff_for(application.tariff), tariffs=config.tariffs,
+        markup_pct=config.installment_markup_pct(),
     )
 
 
@@ -208,17 +208,13 @@ async def _write_back(
     session_factory: async_sessionmaker, partner_client: PartnerNotifier, application: Application,
     our_status: str, *, reason_code: str | None = None, summary: str | None = None,
     triggered_rules: list[dict[str, Any]] | None = None, comment_context: dict[str, Any] | None = None,
-    extra_note: str | None = None, **extra_context: Any,
+    **extra_context: Any,
 ) -> None:
     mapping = get_status_mapping(our_status)
     reason_text = build_operator_comment(
         reason_code=reason_code, triggered_rules=triggered_rules, context=comment_context,
     )
     comment = render_comment(mapping, reason_text=reason_text, summary=summary or "", **extra_context)
-    # Отдельного входа для комментариев у CRM нет — дополнительный текст
-    # (предложение другого тарифа) идёт в той же причине решения.
-    if extra_note:
-        comment = f"{comment}\n{extra_note}" if comment else extra_note
     await write_decision_status(
         session_factory, partner_client, application_id=application.id, external_id=application.external_id,
         # T18: prev_status — их статус, каким они его сообщили вебхуком
@@ -414,18 +410,16 @@ async def run_stage_b(
                 _serialize_triggered_rules(pre_bki_outcome.triggered_rules), pre_bki_features, partner_client,
             )
 
-        # Лимиты сделки + альтернативный тариф (T10, "только по лимитам").
-        client_history = await _client_history_snapshot(session, application)
-        is_repeat = bool(client_history.get("is_repeat", False))
+        # Лимиты сделки: срок и сумма в рассрочку (тарифы убраны — решение
+        # владельца 05.12.2026). Отказ — с фактическим значением и порогом.
         limits_outcome = evaluate_deal_limits(
-            requested_tariff=config.tariff_for(application.tariff), goods_price=application.goods_price,
-            down_payment=application.down_payment, term_months=application.term_months,
-            is_repeat=is_repeat, limits=config.limits, tariffs=config.tariffs,
+            goods_price=application.goods_price, down_payment=application.down_payment,
+            term_months=application.term_months, limits=config.limits,
         )
         if not limits_outcome.passed:
             return await _reject_stage_b(
                 session, session_factory, application, ruleset_row, limits_outcome.reason_code,
-                [], pre_bki_features, partner_client,
+                limits_outcome.triggered_rules, pre_bki_features, partner_client,
             )
 
         # Согласие на КИ — наличие и срок действия (ТЗ, «Согласия»): серая зона,
@@ -528,28 +522,6 @@ async def finalize_stage_b(
         is_repeat = bool(client_history.get("is_repeat", False))
         carried_features = dict(client_history.get("features") or {})
 
-        # Альтернативный тариф по лимитам (T10): если запрошенный тариф не
-        # проходит, а другой проходит — предложение, не отказ. run_stage_b уже
-        # пропустил заявку дальше (limits_outcome.passed), здесь пересчитываем
-        # самодостаточно для финального снапшота и комментария оператору.
-        limits_outcome = evaluate_deal_limits(
-            requested_tariff=config.tariff_for(application.tariff), goods_price=application.goods_price,
-            down_payment=application.down_payment, term_months=application.term_months,
-            is_repeat=is_repeat, limits=config.limits, tariffs=config.tariffs,
-        )
-        tariff_offer_comment = None
-        if limits_outcome.is_alternative:
-            goods_features["tariff_offer"] = {
-                "tariff": limits_outcome.tariff,
-                "required_down_pay": float(limits_outcome.required_down_pay),
-            }
-            # Без названия тарифа: тарифами не пользуемся (решение владельца
-            # 02.11.2026), для оператора CRM важен только нужный взнос.
-            tariff_offer_comment = (
-                f"С таким первым взносом сумма не проходит по лимитам. Предложение: "
-                f"первый взнос от {limits_outcome.required_down_pay}. Обсудить с клиентом."
-            )
-
         guarantor_payload = stage_b_payload.get("guarantor")
         guarantor_used = False
         guarantor_reason_code = None
@@ -604,7 +576,6 @@ async def finalize_stage_b(
             return await _gray_zone_stage_b(
                 session, session_factory, application, ruleset_row, "BKI_NOT_CONFIGURED",
                 {**base_features, "features": carried_features}, partner_client,
-                tariff_offer_comment=tariff_offer_comment,
             )
 
         if client_id is None:
@@ -615,7 +586,6 @@ async def finalize_stage_b(
             return await _gray_zone_stage_b(
                 session, session_factory, application, ruleset_row, "BKI_CLIENT_UNKNOWN",
                 {**base_features, "features": carried_features}, partner_client,
-                tariff_offer_comment=tariff_offer_comment,
             )
 
         cached_row = await get_cached_report_row(
@@ -644,7 +614,7 @@ async def finalize_stage_b(
                     ))
             return await _write_financial_decision(
                 session, session_factory, application, ruleset_row, config, base_features, carried_features,
-                bki_result_features, score, tariff_offer_comment, partner_client,
+                bki_result_features, score, partner_client,
                 report_type=cached_row.report_type or report_type,
             )
 
@@ -663,7 +633,7 @@ async def finalize_stage_b(
             session_factory, application_id, client_id=client_id, subject=subject, ruleset_row=ruleset_row,
             config=config, base_features=base_features, carried_features=carried_features,
             declared_income=declared_income, declared_obligations=declared_obligations, installment=installment,
-            tariff_offer_comment=tariff_offer_comment, partner_client=partner_client, bki_provider=bki_provider,
+            partner_client=partner_client, bki_provider=bki_provider,
             report_type=report_type,
         )
 
@@ -725,7 +695,7 @@ def _cached_types_for(config, report_type: str | None) -> set[str | None] | None
 async def _finalize_after_bki_call(
     session_factory: async_sessionmaker, application_id: UUID, *, client_id: UUID, subject: Subject,
     ruleset_row, config, base_features: dict, carried_features: dict, declared_income: Decimal,
-    declared_obligations: Decimal, installment: Decimal | None, tariff_offer_comment: str | None,
+    declared_obligations: Decimal, installment: Decimal | None,
     partner_client: PartnerNotifier, bki_provider: BkiProvider, report_type: str | None = None,
 ) -> str:
     """Вне какой-либо транзакции: клейм in-flight (защита от двойной оплаты,
@@ -787,18 +757,17 @@ async def _finalize_after_bki_call(
             return await _gray_zone_stage_b(
                 session, session_factory, application, ruleset_row, reason_code,
                 {**base_features, "features": carried_features}, partner_client,
-                tariff_offer_comment=tariff_offer_comment,
             )
 
         return await _write_financial_decision(
             session, session_factory, application, ruleset_row, config, base_features, carried_features,
-            bki_result_features, score, tariff_offer_comment, partner_client, report_type=report_type,
+            bki_result_features, score, partner_client, report_type=report_type,
         )
 
 
 async def _write_financial_decision(
     session, session_factory, application, ruleset_row, config, base_features: dict, carried_features: dict,
-    bki_result_features: dict, score, tariff_offer_comment: str | None, partner_client,
+    bki_result_features: dict, score, partner_client,
     *, report_type: str | None = None,
 ) -> str:
     """Финансовые правила (T11, app.engine.rules.evaluate_financial) и точное
@@ -859,10 +828,6 @@ async def _write_financial_decision(
         score_source="bki_score" if score is not None else None,
         approved_amount=application.requested_amount if outcome == "approve" else None,
         approved_term=application.term_months if outcome == "approve" else None,
-        offered_tariff=(
-            application.tariff if outcome == "approve" or reason_code == "RISK_TARIFF_DOWN_PAYMENT_REQUIRED"
-            else None
-        ),
         required_down_pay=(
             application.down_payment if outcome == "approve"
             else required_down_pay if reason_code == "RISK_TARIFF_DOWN_PAYMENT_REQUIRED" else None
@@ -879,7 +844,7 @@ async def _write_financial_decision(
     if outcome == "approve":
         write_back_extra = dict(
             approved_amount=application.requested_amount, approved_term=application.term_months,
-            offered_tariff=application.tariff, required_down_pay=application.down_payment,
+            required_down_pay=application.down_payment,
         )
 
     # Контекст для reason_notes операционных кодов (не из движка правил —
@@ -893,7 +858,7 @@ async def _write_financial_decision(
     await _write_back(
         session_factory, partner_client, application, our_status, reason_code=reason_code,
         triggered_rules=_serialize_triggered_rules(financial.triggered_rules), comment_context=comment_context,
-        extra_note=tariff_offer_comment, **write_back_extra,
+        **write_back_extra,
     )
 
     return application.status
@@ -927,7 +892,6 @@ async def _reject_stage_b(
 
 async def _gray_zone_stage_b(
     session, session_factory, application, ruleset_row, reason_code, goods_features, partner_client,
-    *, tariff_offer_comment: str | None = None,
 ) -> str:
     feature_snapshot = FeatureSnapshot(
         application_id=application.id, stage="B", features=goods_features, feature_set_ver=STAGE_B_FEATURE_SET_VERSION,
@@ -947,7 +911,6 @@ async def _gray_zone_stage_b(
 
     await _write_back(
         session_factory, partner_client, application, "gray_zone", reason_code=reason_code,
-        extra_note=tariff_offer_comment,
     )
     return application.status
 
