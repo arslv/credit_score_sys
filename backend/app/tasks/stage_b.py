@@ -17,6 +17,7 @@ from sqlalchemy import select
 from app.celery_app import celery_app
 from app.config import get_settings
 from app.db import new_sessionmaker
+from app.engine.bki_report_only import fetch_report_only
 from app.engine.stage_b_pipeline import finalize_stage_b, run_stage_b
 from app.integrations.partner_notifier import PartnerNotifier
 from app.models import Application, ExternalSnapshot
@@ -119,3 +120,18 @@ def process_single_application_task(application_id: str) -> None:
     finalize_stage_b) — свежий снимок, тот же путь, что и в sweep выше для
     статусов, отличных от "stage_b" (см. докстринг модуля)."""
     asyncio.run(_run_one(application_id))
+
+
+async def _fetch_report_only(application_id: str) -> None:
+    engine, session_factory = new_sessionmaker()
+    try:
+        await fetch_report_only(session_factory, application_id)
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="stage_b.fetch_bki_report_only")
+def fetch_bki_report_only_task(application_id: str) -> None:
+    """Отчёт БКИ «только посмотреть» — у заявки, по которой решение по
+    отчёту сейчас не принимается (app/engine/bki_report_only.py)."""
+    asyncio.run(_fetch_report_only(application_id))

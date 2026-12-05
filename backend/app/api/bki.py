@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
+from app.engine.bki_report_only import pending_report_only_order, report_only_allowed
 from app.engine.versions import get_active_ruleset_version, load_config
 from app.engine.stage_b_pipeline import _consent_bki_valid
 from app.engine.state_machine import REOPEN_FOR_BKI_FROM, reopen_for_bki
@@ -33,21 +34,25 @@ _BKI_REQUEST_ROLES = ("operator", "admin")
 
 
 async def bki_request_state(session: AsyncSession, application: Application) -> str | None:
-    """waiting — ждёт первого заказа; retry — решение уже было, можно
-    запросить (ещё раз); None — кнопок нет (до анкеты из CRM запрашивать
-    нечего)."""
+    """waiting — ждёт первого заказа; retry — решение по анкете уже было,
+    отчёт заново — новое решение; report_only — любая другая заявка с
+    известным клиентом (решение владельца 05.12.2026: отчёт можно получить
+    всегда), отчёт только для просмотра, решение не меняется
+    (app/engine/bki_report_only.py); None — запросить нельзя (нет паспорта
+    или заявка прямо сейчас в обработке)."""
     if application.status == "awaiting_bki":
         return "waiting"
-    if application.status not in REOPEN_FOR_BKI_FROM:
-        return None
-    latest = (
-        await session.execute(
-            select(Decision).where(Decision.application_id == application.id)
-            .order_by(Decision.created_at.desc()).limit(1)
-        )
-    ).scalars().first()
-    if latest is not None and latest.stage == "B":
-        return "retry"
+    if application.status in REOPEN_FOR_BKI_FROM:
+        latest = (
+            await session.execute(
+                select(Decision).where(Decision.application_id == application.id)
+                .order_by(Decision.created_at.desc()).limit(1)
+            )
+        ).scalars().first()
+        if latest is not None and latest.stage == "B":
+            return "retry"
+    if report_only_allowed(application):
+        return "report_only"
     return None
 
 
@@ -83,7 +88,7 @@ async def request_bki_report(
     if request_state is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="заявка не ждёт запроса в БКИ — отчёт уже заказан, получен или проверки ещё не дошли до БКИ",
+            detail="отчёт БКИ сейчас запросить нельзя — нет паспортных данных клиента или заявка в обработке",
         )
 
     ruleset_row = await get_active_ruleset_version(session)
@@ -101,6 +106,10 @@ async def request_bki_report(
             .limit(1)
         )
     ).scalar_one_or_none() if request_state == "waiting" else None
+    if request_state == "report_only" and await pending_report_only_order(
+        session, application, config.bki.in_flight_timeout_minutes,
+    ) is not None:
+        waiting_order = True
     if waiting_order is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="отчёт уже заказан — ждём ответа бюро")
 
@@ -122,9 +131,12 @@ async def request_bki_report(
     )
     await session.commit()
 
-    from app.tasks.stage_b import request_bki_report_task
+    from app.tasks.stage_b import fetch_bki_report_only_task, request_bki_report_task
 
-    request_bki_report_task.delay(str(application_id))
+    if request_state == "report_only":
+        fetch_bki_report_only_task.delay(str(application_id))
+    else:
+        request_bki_report_task.delay(str(application_id))
     return BkiRequestOut(status="queued", report_type=payload.report_type)
 
 

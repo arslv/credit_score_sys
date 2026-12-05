@@ -18,6 +18,7 @@ export function BkiRequestPanel({
   retry = false,
   hasReport = false,
   noConsent = false,
+  reportOnly = false,
 }: {
   applicationId: string;
   types: ReportType[];
@@ -27,8 +28,10 @@ export function BkiRequestPanel({
   retry?: boolean;
   /** Отчёт уже запрашивали — подпись «ещё раз», иначе «Запросить отчёт». */
   hasReport?: boolean;
-  /** CRM не прислала согласие на КИ — заказывая, сотрудник его подтверждает. */
+  /** Согласия на КИ нет — заказывая, сотрудник его подтверждает. */
   noConsent?: boolean;
+  /** Отчёт только для просмотра — решение по заявке не меняется. */
+  reportOnly?: boolean;
 }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -56,7 +59,7 @@ export function BkiRequestPanel({
     );
   }
   if (!canOperate) return null;
-  if (hasReport && retry && !expanded) {
+  if (hasReport && (retry || reportOnly) && !expanded) {
     return <RecheckButton label="Запросить отчёт заново" onClick={() => setExpanded(true)} />;
   }
   if (types.length === 0) {
@@ -84,9 +87,14 @@ export function BkiRequestPanel({
           </button>
         ))}
       </div>
+      {reportOnly && (
+        <p className="bki-act__note" data-testid="bki-report-only">
+          Решение по заявке не изменится — отчёт только для просмотра.
+        </p>
+      )}
       {noConsent && (
         <p className="bki-act__note" data-testid="bki-no-consent">
-          CRM не прислала согласие на КИ — запрашивая отчёт, вы подтверждаете, что согласие клиента есть.
+          Согласия на КИ от CRM нет — запрашивая отчёт, вы подтверждаете, что согласие клиента есть.
         </p>
       )}
       {mutation.isError && (

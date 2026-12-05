@@ -1162,6 +1162,11 @@ export interface components {
             bki_order?: components["schemas"]["BkiOrderOut"] | null;
             /** Bki Request State */
             bki_request_state?: string | null;
+            /**
+             * Bki Consent Missing
+             * @default false
+             */
+            bki_consent_missing: boolean;
             bki_result?: components["schemas"]["BkiResultOut"] | null;
             /**
              * Bureau Checks

@@ -1100,9 +1100,13 @@ class ApplicationDetail(BaseModel):
     # действующих правилах) и последний заказ по заявке.
     bki_report_types: list[BkiReportTypeOut] = []
     bki_order: BkiOrderOut | None = None
-    # Кнопки запроса в БКИ: waiting — ждём первого заказа; retry — отчёт не
-    # получен, можно повторить; None — кнопок нет (app/api/bki.py).
+    # Кнопки запроса в БКИ: waiting — ждём первого заказа; retry — заново,
+    # с новым решением; report_only — только посмотреть; None — кнопок нет
+    # (app/api/bki.py).
     bki_request_state: str | None = None
+    # Согласия на КИ нет или оно просрочено — заказывая отчёт, сотрудник его
+    # подтверждает (решение владельца 05.12.2026).
+    bki_consent_missing: bool = False
     bki_result: BkiResultOut | None = None
     # Проверки из подробного отчёта бюро (ФССП, банкротство…) — рядом с
     # нашими, с пометкой «от БКИ»; в решение не входят.
@@ -1113,10 +1117,12 @@ async def _bki_request_info(
     session: AsyncSession, application: Application,
 ) -> tuple[list[BkiReportTypeOut], BkiOrderOut | None]:
     types: list[BkiReportTypeOut] = []
+    in_flight_timeout = None
     ruleset_row = await get_active_ruleset_version(session)
     if ruleset_row is not None:
         try:
-            report_types = load_config(ruleset_row).bki.report_types
+            bki_config = load_config(ruleset_row).bki
+            report_types, in_flight_timeout = bki_config.report_types, bki_config.in_flight_timeout_minutes
         except ValidationError:
             report_types = {}
         types = [
@@ -1157,12 +1163,33 @@ async def _bki_request_info(
                 )
             ).first()
             waiting_bureau = last is not None and last[0] == "awaiting_bki" and last[1] >= row[0].created_at
+        if application.status not in ("stage_b", "awaiting_bki") and in_flight_timeout is not None:
+            # Отчёт «только посмотреть» (app/engine/bki_report_only.py): ждём,
+            # пока после заказа не появится попытка обращения к бюро.
+            from app.engine.bki_report_only import pending_report_only_order
+
+            waiting_bureau = ordered_now = (
+                await pending_report_only_order(session, application, in_flight_timeout)
+            ) is not None
         order = BkiOrderOut(
             report_type=row[0].report_type, label=labels.get(row[0].report_type, row[0].report_type),
             employee_name=row[1], created_at=row[0].created_at,
             pending=waiting_bureau and ordered_now,
         )
     return types, order
+
+
+async def _bki_consent_missing(session: AsyncSession, application: Application) -> bool:
+    from app.engine.stage_b_pipeline import _consent_bki_valid
+
+    ruleset_row = await get_active_ruleset_version(session)
+    if ruleset_row is None:
+        return application.consent_bki_at is None
+    try:
+        max_age = load_config(ruleset_row).bki.consent_max_age_days
+    except ValidationError:
+        return application.consent_bki_at is None
+    return not _consent_bki_valid(application, max_age)
 
 
 async def _bki_result(
@@ -1537,6 +1564,7 @@ async def get_application(
         bki_report_types=bki_types,
         bki_order=bki_order,
         bki_request_state=request_state,
+        bki_consent_missing=request_state is not None and await _bki_consent_missing(session, application),
         bki_result=await _bki_result(session, application, bki_types),
         bureau_checks=[
             BureauCheckOut(

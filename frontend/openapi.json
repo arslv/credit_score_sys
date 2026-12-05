@@ -3411,6 +3411,11 @@
             ],
             "title": "Bki Request State"
           },
+          "bki_consent_missing": {
+            "type": "boolean",
+            "title": "Bki Consent Missing",
+            "default": false
+          },
           "bki_result": {
             "anyOf": [
               {

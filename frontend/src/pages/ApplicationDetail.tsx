@@ -197,6 +197,8 @@ export function ApplicationDetailPage() {
   // Отчёт БКИ можно запросить заново — после любого решения по отчёту (серая
   // зона, отказ, одобрение; решение владельца 16.11.2026).
   const bkiRetry = app.bki_request_state === "retry";
+  // Отчёт «только посмотреть» — у заявки без решения по отчёту (05.12.2026).
+  const bkiReportOnly = app.bki_request_state === "report_only";
 
   const clientBlock = clientRows({
     clientName: app.client_name,
@@ -521,15 +523,16 @@ export function ApplicationDetailPage() {
         clientName={app.client_name ?? null}
         bki={app.bki_result ?? null}
         bkiAction={
-          bkiWaiting || bkiRetry || app.bki_order?.pending ? (
+          bkiWaiting || bkiRetry || bkiReportOnly || app.bki_order?.pending ? (
             <BkiRequestPanel
               applicationId={app.id}
               types={app.bki_report_types ?? []}
               order={app.bki_order}
               canOperate={canOperateFssp}
               retry={bkiRetry}
+              reportOnly={bkiReportOnly}
               hasReport={Boolean(app.bki_result)}
-              noConsent={latestDecision?.reason_code === "BKI_CONSENT_MISSING_OR_EXPIRED"}
+              noConsent={Boolean(app.bki_consent_missing)}
             />
           ) : null
         }

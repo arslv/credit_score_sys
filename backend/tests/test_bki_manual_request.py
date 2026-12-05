@@ -205,11 +205,11 @@ async def test_order_rules(
 ):
     _external_id, application_id = await _ready_application(partner_admin, partner_client, storage, session_factory)
 
-    # Стадия Б ещё не дошла до БКИ — заказывать нечего.
-    early = await _order(admin_client, session_factory, application_id, "detailed", email="bki-early@example.com")
-    assert early.status_code == 409
-
+    # До решения по БКИ отчёт заказывается «только посмотреть» — см.
+    # test_report_only_for_application_without_bki_decision.
     await run_stage_b(session_factory, application_id, partner_client=partner_client, bki_provider=FakeBkiProvider())
+    await create_employee(session_factory, email="bki-early@example.com", role="operator")
+    await login(admin_client, "bki-early@example.com")
     unknown = await admin_client.post(f"/api/applications/{application_id}/bki-request", json={"report_type": "gold"})
     assert unknown.status_code == 422
 
@@ -380,3 +380,73 @@ async def test_manual_application_without_consent_can_request_report(
         application = await session.get(Application, application_id)
         assert application.status == "awaiting_bki"
         assert application.consent_bki_at is not None
+
+
+@pytest.fixture
+def queued_report_only(monkeypatch):
+    import app.tasks.stage_b as stage_b_tasks
+
+    calls: list[str] = []
+    monkeypatch.setattr(stage_b_tasks.fetch_bki_report_only_task, "delay", lambda app_id: calls.append(app_id))
+    return calls
+
+
+async def test_report_only_for_application_without_bki_decision(
+    manual_mode, queued, queued_report_only, admin_client, partner_admin, partner_client, storage,
+    session_factory, active_ruleset,
+):
+    """Отчёт можно получить у любой заявки с известным клиентом (решение
+    владельца 05.12.2026): заявка ещё не дошла до решения по БКИ — отчёт
+    сохраняется и виден в карточке, а статус и решение не меняются, CRM
+    ничего не получает."""
+    from app.engine.bki_report_only import fetch_report_only
+
+    external_id, application_id = await _ready_application(partner_admin, partner_client, storage, session_factory)
+    async with session_factory() as session:
+        status_before = (await session.get(Application, application_id)).status
+    assert status_before == "to_operator"
+    decisions_before = await _all_decisions(partner_admin, external_id)
+
+    response = await _order(admin_client, session_factory, application_id, "basic", email="bki-report-only@example.com")
+    assert response.status_code == 202, response.text
+    assert queued_report_only == [str(application_id)] and queued == []
+
+    detail = await admin_client.get(f"/api/applications/{application_id}")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["bki_order"]["pending"] is True
+    again = await admin_client.post(f"/api/applications/{application_id}/bki-request", json={"report_type": "basic"})
+    assert again.status_code == 409, again.text
+
+    provider = FakeBkiProvider(reports=_bki_reports_for_applicant(good_history_report()))
+    assert await fetch_report_only(session_factory, application_id, bki_provider=provider) == "ok"
+    assert len(provider.requested_subjects) == 1
+
+    async with session_factory() as session:
+        assert (await session.get(Application, application_id)).status == status_before
+        reports = (
+            await session.execute(select(BkiReport).where(BkiReport.application_id == application_id))
+        ).scalars().all()
+    assert [r.report_type for r in reports] == ["basic"]
+    assert await _all_decisions(partner_admin, external_id) == decisions_before
+
+    after = await admin_client.get(f"/api/applications/{application_id}")
+    assert after.status_code == 200, after.text
+    body = after.json()
+    assert body["bki_result"]["status"] == "ok"
+    assert body["bki_order"]["pending"] is False
+    assert body["bki_request_state"] == "report_only"  # можно запросить ещё раз
+
+
+async def test_no_bki_request_without_client(
+    manual_mode, admin_client, partner_admin, partner_client, storage, session_factory, active_ruleset,
+):
+    """Нет паспортных данных (клиент не определён) — запросить отчёт не по кому."""
+    _external_id, application_id = await _prepare_application_at_stage_b(
+        partner_admin, partner_client, storage, session_factory,
+    )
+    async with session_factory() as session:
+        application = await session.get(Application, application_id)
+        if application.client_id is not None:
+            pytest.skip("клиент привязан уже при подаче — сценарий без клиента тут не воспроизвести")
+    response = await _order(admin_client, session_factory, application_id, "basic", email="bki-no-client@example.com")
+    assert response.status_code == 409
