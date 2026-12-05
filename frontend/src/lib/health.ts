@@ -22,14 +22,6 @@ export interface HealthProblem {
   todo: string;
 }
 
-function applications(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${n} заявка`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} заявки`;
-  return `${n} заявок`;
-}
-
 export function healthProblems(s: HealthInput): HealthProblem[] {
   const problems: HealthProblem[] = [];
 
@@ -58,13 +50,6 @@ export function healthProblems(s: HealthInput): HealthProblem[] {
       key: "partner",
       what: `Ошибок обмена с CRM за сутки: ${s.partner_integration_errors_last_24h}.`,
       todo: "Повтор идёт сам; если число растёт — проверьте адрес и токен CRM.",
-    });
-  }
-  if (s.fssp_results_after_decision > 0) {
-    problems.push({
-      key: "fssp-late",
-      what: `${applications(s.fssp_results_after_decision)}: долг в ФССП нашёлся уже после решения.`,
-      todo: "Пересмотрите эти заявки вручную — статус автоматически не меняется.",
     });
   }
   // Реестр МВД не показываем как проблему: файл недействительных паспортов

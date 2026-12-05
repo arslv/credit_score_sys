@@ -7,6 +7,7 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 
 import yaml
 from sqlalchemy import func, select
@@ -414,14 +415,48 @@ async def test_rollback_creates_copy_and_causes_file_conflict_on_next_sync(
     assert result == RulesetSyncResult.CONFLICT
 
 
-async def test_versions_endpoint_shows_file_conflict_after_rollback(admin_client, session_factory, active_ruleset):
+def _file_with_new_rules(tmp_path, monkeypatch):
+    """Файл правил с правилами, которых нет ни в одной версии (как после
+    правки dev.yaml и деплоя)."""
+    from app.config import get_settings
+
+    raw = yaml.safe_load(Path(get_settings().ruleset_path).read_text(encoding="utf-8"))
+    raw["limits"]["term_max"] = raw["limits"]["term_max"] + 7
+    path = tmp_path / "rules.yaml"
+    path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(get_settings(), "ruleset_path", str(path))
+
+
+async def test_versions_endpoint_no_conflict_when_file_only_lags_behind_admin_edits(
+    admin_client, session_factory, active_ruleset
+):
+    """Пороги поменяли в админке (здесь — откатом), файл тот же, что был:
+    в файле нет ничего нового — плашки нет (сервер 05.12.2026)."""
     await create_employee(session_factory, email="rm11@example.com", role="admin")
     await login(admin_client, "rm11@example.com")
     target_version = await _save_version_with_different_rules(session_factory, active_ruleset)
 
-    await admin_client.post(
+    rollback = await admin_client.post(
         "/api/rulesets/rollback", json={"version": target_version, "reason": "тест конфликта с файлом"}
     )
+    assert rollback.status_code in (200, 201), rollback.text
+
+    response = await admin_client.get("/api/rulesets/versions")
+    assert response.status_code == 200
+    assert response.json()["file_conflict"]["conflict"] is False
+
+
+async def test_versions_endpoint_shows_file_conflict_when_file_has_new_rules(
+    admin_client, session_factory, active_ruleset, tmp_path, monkeypatch
+):
+    await create_employee(session_factory, email="rm11n@example.com", role="admin")
+    await login(admin_client, "rm11n@example.com")
+    target_version = await _save_version_with_different_rules(session_factory, active_ruleset)
+    rollback = await admin_client.post(
+        "/api/rulesets/rollback", json={"version": target_version, "reason": "тест конфликта с файлом"}
+    )
+    assert rollback.status_code in (200, 201), rollback.text
+    _file_with_new_rules(tmp_path, monkeypatch)
 
     response = await admin_client.get("/api/rulesets/versions")
     assert response.status_code == 200
@@ -444,7 +479,7 @@ async def test_versions_endpoint_shows_no_conflict_when_active_matches_file(
 
 
 async def test_versions_endpoint_shows_conflict_when_file_is_older_than_active(
-    admin_client, session_factory, active_ruleset
+    admin_client, session_factory, active_ruleset, tmp_path, monkeypatch
 ):
     """Активная версия без автора, но с effective_from позже, чем в файле
     (dev.yaml — 2026-01-01, здесь — вчера), и правила разошлись: при старте
@@ -457,6 +492,7 @@ async def test_versions_endpoint_shows_conflict_when_file_is_older_than_active(
     await create_employee(session_factory, email="rm11c@example.com", role="admin")
     await login(admin_client, "rm11c@example.com")
     await _save_version_with_different_rules(session_factory, active_ruleset)
+    _file_with_new_rules(tmp_path, monkeypatch)
 
     response = await admin_client.get("/api/rulesets/versions")
     assert response.status_code == 200

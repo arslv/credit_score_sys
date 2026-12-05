@@ -355,7 +355,7 @@ async def test_amount_above_max_rejects_naming_amount_and_limit(
     external_id, application_id = await _prepare_application_at_stage_b(
         partner_admin, partner_client, storage, session_factory,
         stage_b_payload={**_DEFAULT_STAGE_B_PAYLOAD, "income": {"declared_monthly": "100000000"}},
-        goods_price=700000.0, down_payment=88000.0,
+        goods_price=5700000.0, down_payment=88000.0,
     )
 
     final_status = await run_stage_b(session_factory, application_id, partner_client=partner_client)
@@ -369,7 +369,7 @@ async def test_amount_above_max_rejects_naming_amount_and_limit(
         assert decision.triggered_rules[0]["reason"] == "AMOUNT_ABOVE_MAX"
 
     comments = await _all_sent_texts(partner_admin, external_id)
-    assert "Сумма в рассрочку 612 000 ₽ больше максимума 500 000 ₽." in comments
+    assert "Сумма в рассрочку 5 612 000 ₽ больше максимума 5 000 000 ₽." in comments
     assert "тариф" not in comments
 
 

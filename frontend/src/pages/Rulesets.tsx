@@ -564,8 +564,8 @@ export function RulesetsPage() {
       {fileConflict?.conflict && (
         <div className="alert" role="alert">
           <p>
-            Файл конфига на диске разошёлся с активной версией, сохранённой через админку. Следующий деплой не
-            перезапишет её автоматически.
+            В файле правил на сервере есть изменения, которых нет в активной версии. Сами они не применятся — чтобы
+            применить, нажмите «Принять версию из файла» (правки, сделанные здесь, заменятся правилами из файла).
           </p>
           <button className="btn btn-small" disabled={acceptFileMutation.isPending} onClick={() => acceptFileMutation.mutate()}>
             Принять версию из файла

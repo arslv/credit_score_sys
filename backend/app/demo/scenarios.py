@@ -234,8 +234,8 @@ def _pick_deal(rng: random.Random, kind: str) -> Deal:
     if kind == REJ_B_LIMITS:
         goods = rng.choice(_CHEAP_GOODS)
         price = _round_to(rng.uniform(goods.price_min, goods.price_max), 100)
-        # Сумма рассрочки ниже минимальной (15 000): большой первый взнос.
-        down = price - _round_to(rng.uniform(9500, 14500), 100)
+        # Сумма рассрочки ниже минимальной (5 000): большой первый взнос.
+        down = price - _round_to(rng.uniform(1500, 4500), 100)
         term = rng.choice((3, 6))
     else:
         goods = rng.choice(GOODS)

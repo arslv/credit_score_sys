@@ -396,14 +396,22 @@ async def list_versions(
             from app.engine.schema import load_ruleset_from_yaml
 
             file_config = load_ruleset_from_yaml(settings.ruleset_path)
-            verdict = compare_file_with_active(file_config, compute_config_hash(file_config), active)
+            file_hash = compute_config_hash(file_config)
+            verdict = compare_file_with_active(file_config, file_hash, active)
             # Та же классификация, что у sync_ruleset_from_file при старте.
             # Конфликт — когда следующий деплой сам файл НЕ подхватит: поверх
             # файла ручные правки (human_edits) или дата в файле раньше
             # активной версии (file_older). Иначе (хеш отличается, автора нет,
             # дата не раньше) — обычная досинхронизация при следующем деплое,
             # риск-менеджеру тут нечего решать.
-            if verdict in (FileVsActive.HUMAN_EDITS, FileVsActive.FILE_OLDER):
+            # И только если в файле есть что-то новое: файл с правилами одной
+            # из прошлых версий просто отстал от правок в админке — это не
+            # повод для плашки (сервер 05.12.2026: после смены порогов в
+            # админке плашка висела всегда, хотя принимать было нечего).
+            file_is_new = (
+                await session.execute(select(RulesetVersion.id).where(RulesetVersion.config_hash == file_hash).limit(1))
+            ).scalar_one_or_none() is None
+            if file_is_new and verdict in (FileVsActive.HUMAN_EDITS, FileVsActive.FILE_OLDER):
                 file_conflict["conflict"] = True
                 file_conflict["reason"] = verdict.value
         except Exception as exc:
