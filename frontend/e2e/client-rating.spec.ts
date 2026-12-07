@@ -22,4 +22,8 @@ test("карточка: блок «Рейтинг клиента» с суммо
   await expect(rating.locator(".cr__number")).toHaveText(/^\d{1,4}$/);
   await expect(rating.locator(".cr-scale__marker")).toHaveCount(1);
   await expect(rating.locator(".cr-scale__labels")).toHaveText("01000");
+  // 07.12.2026: у сид-заявки нет ни работы, ни контактов — рейтинг ниже 200,
+  // поручителя из CRM нет: красная строка в шапке с причиной.
+  await expect(page.getByTestId("guarantor-required")).toContainText("Нужен поручитель");
+  await expect(page.getByTestId("guarantor-required")).toContainText("ниже 200");
 });

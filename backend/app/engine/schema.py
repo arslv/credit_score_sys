@@ -348,6 +348,13 @@ class ClientRatingConfig(BaseModel):
     # Критерии из документа заказчика, которые ещё не считаются (ждут уточнений) —
     # только подписи для карточки, чтобы сумма не выглядела полной.
     not_yet_counted: list[str] = Field(default_factory=list)
+    # Решение владельца 07.12.2026: рейтинг ниже этого (по шкале 0–1000, как в
+    # карточке) — нужен поручитель. None — по рейтингу не требуем.
+    guarantor_required_below: int | None = Field(default=None, ge=0, le=1000)
+    # Нужен поручитель (по любой причине: рейтинг, возраст, прописка, товар), а
+    # годного поручителя нет — автоматически не одобряем, только серая зона
+    # (GUARANTOR_REQUIRED). False — причины только показываются в карточке.
+    guarantor_required_for_approval: bool = False
 
 
 class PersonChecksConfig(BaseModel):

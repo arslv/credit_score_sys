@@ -155,6 +155,7 @@ function inSentence(text: string): string {
 // Последствие причины — что из неё следует для этого решения.
 function consequence(d: DecisionForExplain): string {
   if (d.reason_code === "FSSP_NOT_CHECKED") return "без этой проверки одобрить нельзя";
+  if (d.reason_code === "GUARANTOR_REQUIRED") return "без поручителя одобрить нельзя";
   if (d.reason_code === "BKI_NOT_CONFIGURED" || d.reason_code === "BKI_CONSENT_MISSING_OR_EXPIRED") {
     return "без кредитной истории одобрить нельзя";
   }

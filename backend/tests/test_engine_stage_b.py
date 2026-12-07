@@ -53,7 +53,11 @@ _DEFAULT_STAGE_B_PAYLOAD = {
         "term_months": 12,
         "tariff": "standard",
     },
-    "employment": {"type": "employed"},
+    # Рейтинг клиента не ниже порога «нужен поручитель» (07.12.2026): без
+    # работы и контактов он 0 — одобрения без поручителя не было бы.
+    "employment": {"type": "employed", "employer": "Сбербанк", "position": "менеджер"},
+    "contacts": [{"name": "Мать", "phone": "+79990000001", "relation": "parent"},
+                 {"name": "Брат", "phone": "+79990000002", "relation": "sibling"}],
     "income": {"declared_monthly": "100000"},
 }
 
@@ -611,6 +615,45 @@ async def test_approve_downgraded_to_gray_zone_without_fssp_check(
 
     decision_sent = await _last_decision(partner_admin, external_id)
     assert decision_sent["status"] == "manual_decision"
+
+
+async def test_approve_downgraded_to_gray_zone_when_guarantor_required(
+    partner_admin, partner_client, storage, session_factory, active_ruleset
+):
+    """Решение владельца 07.12.2026: рейтинг клиента ниже порога — нужен
+    поручитель; CRM его не прислала — не одобряем автоматически, серая зона
+    GUARANTOR_REQUIRED с причиной в комментарии для CRM. Та же заявка, что в
+    test_bki_approve_with_good_history_and_sufficient_score, но без работы и
+    контактов (рейтинг 0)."""
+    weak = {**_DEFAULT_STAGE_B_PAYLOAD, "employment": {"type": "employed"}, "contacts": []}
+    external_id, application_id = await _prepare_application_at_stage_b(
+        partner_admin, partner_client, storage, session_factory, stage_b_payload=weak,
+    )
+    await _link_applicant_to_client(
+        session_factory, application_id, series=unique_valid_passport_series(),
+        number=f"{uuid.uuid4().int % 1000000:06d}",
+    )
+    await _mark_fssp_checked(session_factory, application_id)
+    provider = FakeBkiProvider(reports=_bki_reports_for_applicant(good_history_report()))
+
+    final_status = await run_stage_b(
+        session_factory, application_id, partner_client=partner_client, bki_provider=provider,
+    )
+
+    assert final_status == "gray_zone"
+    async with session_factory() as session:
+        decision = (
+            await session.execute(select(Decision).where(Decision.application_id == application_id))
+        ).scalar_one()
+        assert decision.outcome == "manual_review"
+        assert decision.reason_code == "GUARANTOR_REQUIRED"
+        assert decision.approved_amount is None
+        snapshot = await session.get(FeatureSnapshot, decision.feature_snapshot_id)
+        assert snapshot.features["guarantor_required_reasons"] == ["Рейтинг 0 из 1000 — ниже 200"]
+
+    decision_sent = await _last_decision(partner_admin, external_id)
+    assert decision_sent["status"] == "manual_decision"
+    assert "Нужен поручитель (Рейтинг 0 из 1000 — ниже 200)" in decision_sent["reason"]
 
 
 async def test_bki_reject_on_low_score_regardless_of_down_payment(

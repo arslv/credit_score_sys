@@ -4831,6 +4831,10 @@
             "type": "integer",
             "title": "Max Total"
           },
+          "scaled": {
+            "type": "integer",
+            "title": "Scaled"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ClientRatingItemOut"
@@ -4844,6 +4848,10 @@
             },
             "type": "array",
             "title": "Guarantor Reasons"
+          },
+          "guarantor_required_for_approval": {
+            "type": "boolean",
+            "title": "Guarantor Required For Approval"
           },
           "guarantor_present": {
             "type": "boolean",
@@ -4870,8 +4878,10 @@
           "total",
           "min_total",
           "max_total",
+          "scaled",
           "items",
           "guarantor_reasons",
+          "guarantor_required_for_approval",
           "guarantor_present",
           "not_yet_counted",
           "affects_decision",

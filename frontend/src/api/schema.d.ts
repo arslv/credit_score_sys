@@ -1632,10 +1632,14 @@ export interface components {
             min_total: number;
             /** Max Total */
             max_total: number;
+            /** Scaled */
+            scaled: number;
             /** Items */
             items: components["schemas"]["ClientRatingItemOut"][];
             /** Guarantor Reasons */
             guarantor_reasons: components["schemas"]["GuarantorReasonOut"][];
+            /** Guarantor Required For Approval */
+            guarantor_required_for_approval: boolean;
             /** Guarantor Present */
             guarantor_present: boolean;
             /** Not Yet Counted */

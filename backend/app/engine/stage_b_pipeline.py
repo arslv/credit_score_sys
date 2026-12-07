@@ -25,6 +25,7 @@ from app.engine.bki_features import (
     compute_installment_payment,
     parse_declared_income_and_obligations,
 )
+from app.engine.client_rating_inputs import rating_for_application
 from app.engine.clients import find_or_create_client
 from app.engine.compliance_overrides import suppress_reviewed_false_positive
 from app.engine.external_checks import queue_fns_checks
@@ -803,6 +804,17 @@ async def _write_financial_decision(
         outcome = "manual_review"
         reason_code = "BKI_REPORT_TYPE_NO_APPROVAL"
 
+    guarantor_reasons: list[str] = []
+    if outcome == "approve" and config.client_rating and config.client_rating.guarantor_required_for_approval:
+        # Решение владельца 07.12.2026: нужен поручитель (рейтинг ниже порога,
+        # возраст, прописка, товар — client_rating), а годного нет (не прислан
+        # или не прошёл проверки) — одобряет только человек.
+        rating = await rating_for_application(session, application, config.client_rating)
+        if rating.guarantor_reasons and not base_features.get("guarantor_used"):
+            outcome = "manual_review"
+            reason_code = "GUARANTOR_REQUIRED"
+            guarantor_reasons = [r.reason for r in rating.guarantor_reasons]
+
     if outcome == "approve" and config.fssp_required_for_approval:
         if not await _fssp_checked_for_decision(session, application):
             # T16, ваше явное указание: без проверки ФССП (заявитель и
@@ -813,6 +825,8 @@ async def _write_financial_decision(
             outcome = "manual_review"
             reason_code = "FSSP_NOT_CHECKED"
 
+    if guarantor_reasons:
+        features["guarantor_required_reasons"] = guarantor_reasons
     feature_snapshot = FeatureSnapshot(
         application_id=application.id, stage="B", features=features, feature_set_ver=STAGE_B_FEATURE_SET_VERSION,
     )
@@ -855,6 +869,8 @@ async def _write_financial_decision(
     if reason_code == "RISK_TARIFF_DOWN_PAYMENT_REQUIRED":
         comment_context["required_down_pay"] = required_down_pay
         comment_context["down_payment"] = application.down_payment
+    if reason_code == "GUARANTOR_REQUIRED":
+        comment_context["guarantor_reasons"] = "; ".join(guarantor_reasons)
 
     await _write_back(
         session_factory, partner_client, application, our_status, reason_code=reason_code,

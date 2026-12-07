@@ -150,7 +150,16 @@ export const RULESET_DOCS: RulesetDocGroup[] = [
       {
         path: "client_rating",
         text: "Рейтинг клиента (скоркарта): баллы за возраст (age_bands), контакты (contact_rules), работу (work_categories), прописку (registration_groups), условия «нужен поручитель» (guarantor_product_rules). Правила внутри разделов — первое подошедшее по порядку.",
-        note: "affects_decision: false — пока только показывается в карточке, на решение не влияет.",
+        note: "affects_decision: false — сами баллы на решение не влияют.",
+      },
+      {
+        path: "client_rating.guarantor_required_below",
+        text: "Рейтинг клиента ниже этого числа (по шкале 0–1000, как в карточке) — нужен поручитель. Пусто — по рейтингу не требуем.",
+        example: "guarantor_required_below: 200",
+      },
+      {
+        path: "client_rating.guarantor_required_for_approval",
+        text: "true — если поручитель нужен (рейтинг, возраст, прописка, товар), а годного нет (не прислан или не прошёл проверки), автоматически не одобряем: решение за оператором, причина «Нужен поручитель». false — только красная плашка в карточке.",
       },
       { path: "version / comment / effective_from", text: "Служебные: номер версии, комментарий и дата вступления. Проставляются при публикации." },
     ],

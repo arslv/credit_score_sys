@@ -462,12 +462,17 @@ export function ApplicationDetailPage() {
                   <Badge value={app.status} label={applicationStatusLabel(app.status)} />
                 )}
                 {innFound && <span className="pill pill-ok">ИНН найден</span>}
-                {app.has_guarantor ? (
-                  <span className="pill pill-mute">есть поручитель</span>
-                ) : guarantorNeeded ? (
-                  <span className="pill pill-bad">нужен поручитель</span>
-                ) : null}
+                {app.has_guarantor && <span className="pill pill-mute">есть поручитель</span>}
               </div>
+              {/* 07.12.2026: нужен поручитель, а из CRM он не пришёл — красным,
+                  с причинами (рейтинг, возраст, прописка). */}
+              {guarantorNeeded && !app.has_guarantor && (
+                <p className="alert ah__guarantor-alert" role="alert" data-testid="guarantor-required">
+                  <strong>Нужен поручитель — из CRM он не пришёл.</strong>{" "}
+                  {app.client_rating!.guarantor_reasons.map((r) => r.reason).join("; ")}.
+                  {app.client_rating!.guarantor_required_for_approval && " Без поручителя автоматически не одобрим."}
+                </p>
+              )}
             </div>
           </div>
 

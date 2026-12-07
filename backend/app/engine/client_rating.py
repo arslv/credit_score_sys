@@ -49,6 +49,23 @@ class ClientRating:
     # Границы суммы: сумма по критериям лучших и худших баллов конфига.
     min_total: int = 0
     max_total: int = 0
+    # Итог по шкале 0–1000, как в карточке (scaled_total).
+    scaled: int = 0
+
+
+# Шкала итога в карточке (решение владельца 06–07.12.2026): доля от лучшего
+# возможного по скоркарте, 0 баллов и меньше — 0, максимум — 1000. Та же
+# формула — frontend/src/components/ClientRating.tsx::toScale. Это шкала
+# показа, а не порог: пороги (guarantor_required_below) — в конфиге.
+RATING_SCALE_MAX = 1000
+
+
+def scaled_total(total: int, max_total: int) -> int:
+    if max_total <= 0:
+        return 0
+    share = min(1.0, max(0.0, total / max_total))
+    # round half up, как Math.round на фронте (round() в Python — банковское).
+    return int(share * RATING_SCALE_MAX + 0.5)
 
 
 def criterion_bounds(config: ClientRatingConfig) -> dict[str, tuple[int, int]]:
@@ -216,8 +233,22 @@ def compute_client_rating(
     for item in items:
         item.min_points, item.max_points = bounds[item.criterion]
     total = sum(i.points for i in items if i.points is not None)
+    max_total = sum(high for _, high in bounds.values())
+    scaled = scaled_total(total, max_total)
+
+    # --- низкий рейтинг (решение владельца 07.12.2026) ------------------------
+    # Критерии без данных в сумму не входят — неполный рейтинг ниже, и
+    # поручителя запросит тоже: о клиенте мало известно.
+    if config.guarantor_required_below is not None and scaled < config.guarantor_required_below:
+        reasons.append(
+            GuarantorReason(
+                f"Рейтинг {scaled} из {RATING_SCALE_MAX} — ниже {config.guarantor_required_below}",
+                guarantor_present,
+            )
+        )
+
     return ClientRating(
         total=total, items=items, guarantor_reasons=reasons, guarantor_present=guarantor_present,
         not_yet_counted=list(config.not_yet_counted), affects_decision=config.affects_decision,
-        min_total=sum(low for low, _ in bounds.values()), max_total=sum(high for _, high in bounds.values()),
+        min_total=sum(low for low, _ in bounds.values()), max_total=max_total, scaled=scaled,
     )

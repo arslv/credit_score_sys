@@ -42,6 +42,11 @@ def _rate(config, *, age=45, address=MAKHACHKALA, stage_b=None, financed=Decimal
     )
 
 
+def _other_reasons(rating):
+    """Причины «нужен поручитель», кроме низкого рейтинга (его — отдельные тесты)."""
+    return [r for r in rating.guarantor_reasons if not r.reason.startswith("Рейтинг ")]
+
+
 def _points(rating, criterion):
     return next(i for i in rating.items if i.criterion == criterion).points
 
@@ -66,16 +71,16 @@ def test_age_bands_from_customer_document(config, age, points):
 def test_under_21_zero_with_guarantor_and_guarantor_reason(config):
     alone = _rate(config, age=21, stage_b=_stage_b())
     assert _points(alone, "age") == -500
-    assert [r.reason for r in alone.guarantor_reasons] == ["Возраст 21 год"]
-    assert not alone.guarantor_reasons[0].satisfied
+    assert [r.reason for r in _other_reasons(alone)] == ["Возраст 21 год"]
+    assert not _other_reasons(alone)[0].satisfied
 
     with_guarantor = _rate(config, age=21, stage_b=_stage_b(guarantor={"last_name": "Х"}))
     assert _points(with_guarantor, "age") == 0
-    assert with_guarantor.guarantor_reasons[0].satisfied
+    assert all(r.satisfied for r in with_guarantor.guarantor_reasons)
 
 
 def test_66_plus_requires_guarantor(config):
-    assert [r.reason for r in _rate(config, age=67).guarantor_reasons] == ["Возраст 67 лет"]
+    assert [r.reason for r in _other_reasons(_rate(config, age=67))] == ["Возраст 67 лет"]
 
 
 @pytest.mark.parametrize(
@@ -155,7 +160,7 @@ def test_other_region_not_counted(config):
 def test_young_client_expensive_phone_requests_guarantor(config):
     phone = _stage_b(relations=("parent",), category="phones")
     # В dev.yaml правило снято (решение владельца 02.11.2026).
-    assert not _rate(config, age=23, stage_b=phone, financed=Decimal("55000")).guarantor_reasons
+    assert not _other_reasons(_rate(config, age=23, stage_b=phone, financed=Decimal("55000")))
 
     # Механизм остался — правило можно вернуть в конфиге.
     with_rule = config.model_copy(update={"guarantor_product_rules": [RatingGuarantorProductRule(
@@ -163,8 +168,37 @@ def test_young_client_expensive_phone_requests_guarantor(config):
         goods_category_codes=["phones"], financed_amount_min=Decimal("50000"), age_max=24,
     )]})
     assert any("телефон" in r.reason for r in _rate(with_rule, age=23, stage_b=phone, financed=Decimal("55000")).guarantor_reasons)
-    assert not _rate(with_rule, age=23, stage_b=phone, financed=Decimal("30000")).guarantor_reasons
+    assert not _other_reasons(_rate(with_rule, age=23, stage_b=phone, financed=Decimal("30000")))
     assert not any("телефон" in r.reason for r in _rate(with_rule, age=30, stage_b=phone, financed=Decimal("55000")).guarantor_reasons)
+
+
+def test_low_rating_requires_guarantor(config):
+    """Решение владельца 07.12.2026: рейтинг ниже порога (шкала 0–1000) —
+    нужен поручитель; с поручителем в анкете причина выполнена."""
+    assert config.guarantor_required_below == 200
+    assert config.guarantor_required_for_approval is True
+    # 45 лет, Махачкала, госработа, родители и брат: 600 из 600 — 1000.
+    good = _rate(config, age=45, stage_b=_stage_b(relations=("parent", "sibling"), employer="Школа", position="учитель"))
+    assert good.scaled == 1000
+    assert not good.guarantor_reasons
+    # 25 лет, Махачкала, курьер, без номеров родителей: 0 + 100 + 0 − 150 → 0.
+    weak_stage_b = _stage_b(relations=("friend",), employer="Доставка", position="курьер")
+    weak = _rate(config, age=25, stage_b=weak_stage_b)
+    assert weak.scaled == 0
+    assert [r.reason for r in weak.guarantor_reasons] == ["Рейтинг 0 из 1000 — ниже 200"]
+    assert not weak.guarantor_reasons[0].satisfied
+    with_guarantor = _rate(config, age=25, stage_b={**weak_stage_b, "guarantor": {"last_name": "Х"}})
+    assert with_guarantor.guarantor_reasons[0].satisfied
+
+
+def test_rating_threshold_boundary_and_off(config):
+    # 119 из 600 → 198; 121 → 202 (половина — вверх, как Math.round на фронте).
+    from app.engine.client_rating import scaled_total
+    assert scaled_total(119, 600) == 198
+    assert scaled_total(121, 600) == 202
+    assert scaled_total(-50, 600) == 0 and scaled_total(700, 600) == 1000
+    off = config.model_copy(update={"guarantor_required_below": None})
+    assert not _other_reasons(_rate(off, age=25)) and not _rate(off, age=25).guarantor_reasons
 
 
 def test_points_sum_and_missing_do_not_count(config):

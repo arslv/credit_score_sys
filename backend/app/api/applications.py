@@ -20,7 +20,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.engine.pipeline import _subject_from_ocr, unwrap_ocr_fields
 from app.engine.rules import resolve_matrix_overrides
-from app.engine.client_rating import compute_client_rating
+from app.engine.client_rating_inputs import rating_for_application
 from app.engine.fssp_alerts import active_alert_condition
 from app.engine.guarantors import current_guarantor
 from app.engine.versions import get_active_ruleset_version, load_config
@@ -999,8 +999,12 @@ class ClientRatingOut(BaseModel):
     # T23: границы суммы по правилам — от худшего до лучшего клиента.
     min_total: int
     max_total: int
+    # Итог по шкале 0–1000, как показывается в карточке.
+    scaled: int
     items: list[ClientRatingItemOut]
     guarantor_reasons: list[GuarantorReasonOut]
+    # Без поручителя при причинах выше одобрения нет (правила, 07.12.2026).
+    guarantor_required_for_approval: bool
     guarantor_present: bool
     not_yet_counted: list[str]
     affects_decision: bool
@@ -1255,36 +1259,10 @@ async def _client_rating(session: AsyncSession, application: Application, *, ful
     if config is None:
         return None
 
-    ocr_row = (
-        await session.execute(
-            select(OcrResult).where(OcrResult.application_id == application.id)
-            .order_by(OcrResult.created_at.desc()).limit(1)
-        )
-    ).scalars().first()
-    fields = unwrap_ocr_fields(ocr_row.fields) if ocr_row is not None else {}
-    birth_raw = (fields.get("birth_date") or {}).get("value")
-    try:
-        birth_date = date.fromisoformat(birth_raw) if birth_raw else None
-    except ValueError:
-        birth_date = None
-    address = (fields.get("registration_address") or {}).get("value")
-
-    snapshot = (
-        await session.execute(
-            select(ExternalSnapshot)
-            .where(ExternalSnapshot.application_id == application.id, ExternalSnapshot.stage == "B")
-            .order_by(ExternalSnapshot.received_at.desc()).limit(1)
-        )
-    ).scalars().first()
-    stage_b = (snapshot.payload_raw or {}).get("stage_b") if snapshot is not None else None
-    as_of = (snapshot.received_at if snapshot is not None else application.submitted_at).date()
-
-    rating = compute_client_rating(
-        config, birth_date=birth_date, as_of=as_of, registration_address=address, stage_b=stage_b,
-        financed_amount=application.requested_amount if stage_b else None,
-    )
+    rating = await rating_for_application(session, application, config)
     return ClientRatingOut(
-        total=rating.total, min_total=rating.min_total, max_total=rating.max_total,
+        total=rating.total, min_total=rating.min_total, max_total=rating.max_total, scaled=rating.scaled,
+        guarantor_required_for_approval=config.guarantor_required_for_approval,
         items=[
             ClientRatingItemOut(
                 criterion=i.criterion, title=i.title, value=i.value if full_pii else None,

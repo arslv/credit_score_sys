@@ -480,9 +480,17 @@ def _fill_stage_b(app: DemoApplication, rng: random.Random, people: PeopleFactor
     # сдвигается — исходы плана остаются прежними.
     work_rng = random.Random(f"work-{app.index}")
     app.employer, app.position = work_rng.choice(_JOBS[app.employment_type])
+    relations = work_rng.choice(_CONTACT_SETS)
+    if kind in (APPROVED, APPROVED_FSSP_LATER):
+        # Одобрение без поручителя — только при рейтинге не ниже порога
+        # (client_rating.guarantor_required_below, 07.12.2026): у таких —
+        # госработа или крупная компания и номера родителей и брата/сестры.
+        app.employment_type = "employed"
+        app.employer, app.position = work_rng.choice(_JOBS["employed"][:6])
+        relations = ("parent", "sibling")
     app.contacts = [
         {"name": f"Контакт {i + 1}", "phone": f"+7999100{app.index:03d}{i}", "relation": relation}
-        for i, relation in enumerate(work_rng.choice(_CONTACT_SETS))
+        for i, relation in enumerate(relations)
     ]
     income, declared, active_total = _income_and_obligations(rng, kind, deal.monthly_payment)
     app.declared_income = income

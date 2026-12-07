@@ -8703,3 +8703,9 @@ mark {
     padding: 0 var(--space-3);
   }
 }
+
+/* 07.12.2026: «нужен поручитель, а из CRM не пришёл» — в шапке карточки. */
+.ah__guarantor-alert {
+  margin: var(--space-2) 0 0;
+  line-height: 1.4;
+}
