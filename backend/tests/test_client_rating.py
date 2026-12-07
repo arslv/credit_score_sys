@@ -185,7 +185,7 @@ def test_low_rating_requires_guarantor(config):
     weak_stage_b = _stage_b(relations=("friend",), employer="Доставка", position="курьер")
     weak = _rate(config, age=25, stage_b=weak_stage_b)
     assert weak.scaled == 0
-    assert [r.reason for r in weak.guarantor_reasons] == ["Рейтинг 0 из 1000 — ниже 200"]
+    assert [r.reason for r in weak.guarantor_reasons] == ["Рейтинг 0 из 1000 (порог 200)"]
     assert not weak.guarantor_reasons[0].satisfied
     with_guarantor = _rate(config, age=25, stage_b={**weak_stage_b, "guarantor": {"last_name": "Х"}})
     assert with_guarantor.guarantor_reasons[0].satisfied

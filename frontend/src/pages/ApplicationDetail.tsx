@@ -468,9 +468,9 @@ export function ApplicationDetailPage() {
                   с причинами (рейтинг, возраст, прописка). */}
               {guarantorNeeded && !app.has_guarantor && (
                 <p className="alert ah__guarantor-alert" role="alert" data-testid="guarantor-required">
-                  <strong>Нужен поручитель — из CRM он не пришёл.</strong>{" "}
-                  {app.client_rating!.guarantor_reasons.map((r) => r.reason).join("; ")}.
-                  {app.client_rating!.guarantor_required_for_approval && " Без поручителя автоматически не одобрим."}
+                  <strong>Требуется поручитель:</strong>{" "}
+                  {app.client_rating!.guarantor_reasons.map((r) => r.reason[0]!.toLowerCase() + r.reason.slice(1)).join("; ")}.
+                  {app.client_rating!.guarantor_required_for_approval && " Автоодобрение недоступно."}
                 </p>
               )}
             </div>

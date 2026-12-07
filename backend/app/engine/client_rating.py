@@ -242,7 +242,7 @@ def compute_client_rating(
     if config.guarantor_required_below is not None and scaled < config.guarantor_required_below:
         reasons.append(
             GuarantorReason(
-                f"Рейтинг {scaled} из {RATING_SCALE_MAX} — ниже {config.guarantor_required_below}",
+                f"Рейтинг {scaled} из {RATING_SCALE_MAX} (порог {config.guarantor_required_below})",
                 guarantor_present,
             )
         )

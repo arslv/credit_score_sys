@@ -870,7 +870,7 @@ async def _write_financial_decision(
         comment_context["required_down_pay"] = required_down_pay
         comment_context["down_payment"] = application.down_payment
     if reason_code == "GUARANTOR_REQUIRED":
-        comment_context["guarantor_reasons"] = "; ".join(guarantor_reasons)
+        comment_context["guarantor_reasons"] = "; ".join(r[:1].lower() + r[1:] for r in guarantor_reasons)
 
     await _write_back(
         session_factory, partner_client, application, our_status, reason_code=reason_code,

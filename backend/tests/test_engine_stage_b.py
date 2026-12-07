@@ -649,11 +649,11 @@ async def test_approve_downgraded_to_gray_zone_when_guarantor_required(
         assert decision.reason_code == "GUARANTOR_REQUIRED"
         assert decision.approved_amount is None
         snapshot = await session.get(FeatureSnapshot, decision.feature_snapshot_id)
-        assert snapshot.features["guarantor_required_reasons"] == ["Рейтинг 0 из 1000 — ниже 200"]
+        assert snapshot.features["guarantor_required_reasons"] == ["Рейтинг 0 из 1000 (порог 200)"]
 
     decision_sent = await _last_decision(partner_admin, external_id)
     assert decision_sent["status"] == "manual_decision"
-    assert "Нужен поручитель (Рейтинг 0 из 1000 — ниже 200)" in decision_sent["reason"]
+    assert "Требуется поручитель: рейтинг 0 из 1000 (порог 200). Решение за оператором." in decision_sent["reason"]
 
 
 async def test_bki_reject_on_low_score_regardless_of_down_payment(
