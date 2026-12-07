@@ -742,3 +742,24 @@ async def test_simulation_applies_installment_pti_to_pre_t21_snapshots(admin_cli
     assert swapped_out[str(application.id)]["active_outcome"] == "approved"
     assert swapped_out[str(application.id)]["candidate_outcome"] == "manual_review"
     assert swapped_out[str(application.id)]["candidate_reason_code"] == "PTI_HIGH"
+
+
+def test_file_new_values_counted_per_setting():
+    """Сервер 07.12.2026: новые ключи из файла перенесли в админке руками,
+    пороги там же поменяли — целиком файл ни с одной версией не совпадает, но
+    каждое его значение уже было в какой-то версии: нового нет."""
+    from app.config import get_settings
+    from app.engine.schema import load_ruleset_from_yaml
+    from app.engine.versions import file_has_new_values
+
+    file_config = load_ruleset_from_yaml(get_settings().ruleset_path)
+    original = file_config.model_dump(mode="json")
+    admin_edit = file_config.model_dump(mode="json")
+    admin_edit["limits"]["term_max"] = original["limits"]["term_max"] + 7  # порог поменяли в админке
+    old_version = file_config.model_dump(mode="json")
+    old_version["client_rating"]["guarantor_required_below"] = None  # до ключа из нового деплоя
+
+    # Активная (правка в админке) + старая версия: всё из файла уже где-то было.
+    assert not file_has_new_values(file_config, [old_version, admin_edit])
+    # В файле значение, которого не было ни в одной версии, — новое.
+    assert file_has_new_values(file_config, [old_version])

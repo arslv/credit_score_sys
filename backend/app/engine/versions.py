@@ -7,6 +7,7 @@ import json
 from datetime import datetime, time, timezone
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -37,6 +38,42 @@ def compute_config_hash(config: RulesetConfig) -> str:
         data.pop(field, None)
     canonical = json.dumps(data, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _leaves(data: Any, prefix: str = "") -> dict[str, str]:
+    """Конфиг → {путь: значение}. Списки (правила, места, категории) — одно
+    значение целиком: порядок правил в них важен."""
+    if isinstance(data, dict):
+        out: dict[str, str] = {}
+        for key, value in data.items():
+            out.update(_leaves(value, f"{prefix}.{key}" if prefix else str(key)))
+        return out
+    return {prefix: json.dumps(data, sort_keys=True, ensure_ascii=False)}
+
+
+def file_has_new_values(file_config: RulesetConfig, version_configs: list[dict]) -> bool:
+    return bool(file_new_value_paths(file_config, version_configs))
+
+
+def file_new_value_paths(file_config: RulesetConfig, version_configs: list[dict]) -> list[str]:
+    """Есть ли в файле правил хоть одна настройка со значением, которого не
+    было ни в одной версии (сервер 07.12.2026): ключи из нового деплоя уже
+    перенесли в админке руками, пороги там же поменяли — целиком файл ни с
+    одной версией не совпадает, но нового в нём нет, и плашка «Принять версию
+    из файла» ни к чему. Версии приводятся к текущей схеме (новые ключи —
+    со значениями по умолчанию), служебные поля не сравниваются."""
+    seen: dict[str, set[str]] = {}
+    for raw in version_configs:
+        try:
+            data = RulesetConfig.model_validate(raw).model_dump(mode="json")
+        except ValidationError:
+            continue
+        for path, value in _leaves(data).items():
+            seen.setdefault(path, set()).add(value)
+    file_data = file_config.model_dump(mode="json")
+    for field in _HASH_EXCLUDED_FIELDS:
+        file_data.pop(field, None)
+    return [path for path, value in _leaves(file_data).items() if value not in seen.get(path, ())]
 
 
 def effective_from_datetime(config: RulesetConfig) -> datetime:

@@ -74,7 +74,7 @@ interface VersionRow {
 
 interface VersionsResponse {
   versions: VersionRow[];
-  file_conflict: { conflict: boolean; file_valid: boolean; error: string | null };
+  file_conflict: { conflict: boolean; file_valid: boolean; error: string | null; new_paths?: string[] };
 }
 
 const OUTCOME_LABELS: Record<string, string> = {
@@ -567,6 +567,12 @@ export function RulesetsPage() {
             В файле правил на сервере есть изменения, которых нет в активной версии. Сами они не применятся — чтобы
             применить, нажмите «Принять версию из файла» (правки, сделанные здесь, заменятся правилами из файла).
           </p>
+          {fileConflict.new_paths && fileConflict.new_paths.length > 0 && (
+            <p>
+              Новое в файле: <code>{fileConflict.new_paths.join(", ")}</code>. Можно и не принимать файл, а поменять
+              эти настройки здесь — тогда плашка пропадёт.
+            </p>
+          )}
           <button className="btn btn-small" disabled={acceptFileMutation.isPending} onClick={() => acceptFileMutation.mutate()}>
             Принять версию из файла
           </button>

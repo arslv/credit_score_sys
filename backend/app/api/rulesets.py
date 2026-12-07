@@ -21,6 +21,7 @@ from app.engine.versions import (
     FileVsActive,
     compare_file_with_active,
     compute_config_hash,
+    file_new_value_paths,
     get_active_ruleset_version,
     load_config,
     save_ruleset_version,
@@ -390,7 +391,9 @@ async def list_versions(
         for r in rows
     ]
 
-    file_conflict: dict[str, Any] = {"conflict": False, "reason": None, "file_valid": True, "error": None}
+    file_conflict: dict[str, Any] = {
+        "conflict": False, "reason": None, "file_valid": True, "error": None, "new_paths": [],
+    }
     if active is not None:
         try:
             from app.engine.schema import load_ruleset_from_yaml
@@ -408,10 +411,16 @@ async def list_versions(
             # из прошлых версий просто отстал от правок в админке — это не
             # повод для плашки (сервер 05.12.2026: после смены порогов в
             # админке плашка висела всегда, хотя принимать было нечего).
-            file_is_new = (
-                await session.execute(select(RulesetVersion.id).where(RulesetVersion.config_hash == file_hash).limit(1))
-            ).scalar_one_or_none() is None
-            if file_is_new and verdict in (FileVsActive.HUMAN_EDITS, FileVsActive.FILE_OLDER):
+            # 07.12.2026: «новое» — по каждой настройке, а не по файлу целиком
+            # (app/engine/versions.py::file_new_value_paths).
+            new_paths = (
+                file_new_value_paths(
+                    file_config, list((await session.execute(select(RulesetVersion.config))).scalars())
+                )
+                if verdict in (FileVsActive.HUMAN_EDITS, FileVsActive.FILE_OLDER) else []
+            )
+            if new_paths:
+                file_conflict["new_paths"] = new_paths
                 file_conflict["conflict"] = True
                 file_conflict["reason"] = verdict.value
         except Exception as exc:
