@@ -350,16 +350,40 @@ export function ApplicationDetailPage() {
   const goodsName = app.goods_name && app.goods_name !== "—" ? app.goods_name : "";
   const goodsKind = [app.goods_category ?? "", dealText("product_type")].filter(Boolean).join(" · ");
   const financed = price > 0 ? (totalCost ?? price) - down : null;
-  const dealLines: { label: string; value: string }[] = [
-    { label: "Цена товара", value: price > 0 ? rub(price) : "" },
-    { label: "Первый взнос", value: price > 0 ? rub(down) : "" },
-    // Наценка не бывает меньше нуля (платёж округлён).
-    { label: "Наценка", value: totalCost != null && price > 0 ? rub(Math.max(0, totalCost - price)) : "" },
-    { label: "Стоимость", value: totalCost != null ? rub(totalCost) : "" },
-    { label: "Ежемесячно", value: monthly != null ? rub(monthly) : "" },
-    { label: "Партнёр", value: dealText("partner") },
-    { label: "Точка продаж", value: dealText("sales_point") },
-  ].filter((row) => row.value);
+  // Строки — по секциям «что покупает» / «на каких условиях» / «где»
+  // (06.12.2026: «секции выделенней — за сколько что»).
+  const term = app.term_months > 0 ? app.term_months : null;
+  const dealGroups: { title: string; rows: { label: string; value: string; strong?: boolean }[] }[] = [
+    {
+      title: "Покупка",
+      rows: [
+        { label: "Цена товара", value: price > 0 ? rub(price) : "" },
+        { label: "Первый взнос", value: price > 0 ? rub(down) : "" },
+      ],
+    },
+    {
+      title: "Рассрочка",
+      rows: [
+        // Наценка не бывает меньше нуля (платёж округлён).
+        { label: "Наценка", value: totalCost != null && price > 0 ? rub(Math.max(0, totalCost - price)) : "" },
+        { label: "Итого с наценкой", value: totalCost != null ? rub(totalCost) : "" },
+        {
+          label: "Платёж в месяц",
+          value: monthly != null ? `${rub(monthly)}${term ? ` × ${term} мес.` : ""}` : "",
+          strong: true,
+        },
+      ],
+    },
+    {
+      title: "Где оформлено",
+      rows: [
+        { label: "Партнёр", value: dealText("partner") },
+        { label: "Точка продаж", value: dealText("sales_point") },
+      ],
+    },
+  ]
+    .map((g) => ({ ...g, rows: g.rows.filter((r) => r.value) }))
+    .filter((g) => g.rows.length > 0);
   const dealCard = (
     <section className="chk__group deal-card chk__area--deal" aria-label="Условия сделки">
       <header className="chk__group-head">
@@ -370,25 +394,22 @@ export function ApplicationDetailPage() {
       <div className="deal-card__main">
         <span className="deal-card__sum">{financed != null ? rub(Math.max(0, financed)) : "—"}</span>
         <span className="deal-card__terms">
-          в рассрочку{app.term_months > 0 ? ` на ${app.term_months} мес.` : ""}
-          {monthly != null && (
-            <>
-              {" · "}
-              <b>{rub(monthly)}</b> в месяц
-            </>
-          )}
+          в рассрочку{term ? ` на ${term} мес.` : ""}
         </span>
       </div>
-      {dealLines.length > 0 && (
-        <dl className="deal-card__rows">
-          {dealLines.map((row) => (
-            <div key={row.label} className="deal-card__row">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {dealGroups.map((group) => (
+        <div key={group.title} className="deal-card__group">
+          <p className="deal-card__group-title">{group.title}</p>
+          <dl className="deal-card__rows">
+            {group.rows.map((row) => (
+              <div key={row.label} className={row.strong ? "deal-card__row deal-card__row--strong" : "deal-card__row"}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
     </section>
   );
 

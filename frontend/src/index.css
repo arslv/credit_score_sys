@@ -5719,11 +5719,35 @@ mark {
   font-variant-numeric: tabular-nums;
 }
 
+.deal-card__group {
+  padding: 8px 12px 6px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 80%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-subtle) 45%, transparent);
+}
+
+.deal-card__group + .deal-card__group {
+  margin-top: 8px;
+}
+
+.deal-card__group-title {
+  margin: 0 0 2px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
 .deal-card__rows {
   display: flex;
   flex-direction: column;
   margin: 0;
 }
+
+.deal-card__row--strong dt { color: var(--color-text); }
+
+.deal-card__row--strong dd { color: var(--color-accent); }
 
 .deal-card__row {
   display: flex;

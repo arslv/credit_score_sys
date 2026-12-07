@@ -39,8 +39,8 @@ test("оператор заводит заявку вручную с фото п
   await expect(deal.locator(".deal-card__terms")).toContainText("на 10 мес.");
   await expect(deal.locator(".deal-card__row", { hasText: "Партнёр" })).toContainText("Мах Город");
   await expect(deal.locator(".deal-card__row", { hasText: "Точка продаж" })).toContainText("Махачкала");
-  await expect(deal.locator(".deal-card__row", { hasText: "Стоимость" })).toContainText(/54\s000/);
-  await expect(deal.locator(".deal-card__row", { hasText: "Ежемесячно" })).toContainText(/5\s400/);
+  await expect(deal.locator(".deal-card__row", { hasText: "Итого с наценкой" })).toContainText(/54\s000/);
+  await expect(deal.locator(".deal-card__row", { hasText: "Платёж в месяц" })).toContainText(/5\s400/);
 });
 
 test("наблюдатель не видит кнопку «Новая заявка»", async ({ page }) => {
