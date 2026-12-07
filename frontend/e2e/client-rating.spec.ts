@@ -16,9 +16,10 @@ test("карточка: блок «Рейтинг клиента» с суммо
   for (const criterion of ["Возраст", "Контакты", "Работа", "Прописка"]) {
     await expect(rating.locator(".cr-item__title", { hasText: criterion })).toBeVisible();
   }
-  // T23: границы рейтинга по правилам — максимум у суммы и шкала под ней.
-  // Шкала «худший — 0 — лучший» с меткой клиента вместо текста «шкала от … до …».
+  // Итог — по шкале 0–1000 (06.12.2026): число «из 1000» и шкала 0 — 1000
+  // с меткой клиента, без минусов и плюсов.
+  await expect(rating.locator(".cr__unit")).toHaveText("из 1000");
+  await expect(rating.locator(".cr__number")).toHaveText(/^\d{1,4}$/);
   await expect(rating.locator(".cr-scale__marker")).toHaveCount(1);
-  await expect(rating.locator(".cr-scale__labels")).toContainText(/−\d+/);
-  await expect(rating.locator(".cr-scale__labels")).toContainText(/\+\d+/);
+  await expect(rating.locator(".cr-scale__labels")).toHaveText("01000");
 });

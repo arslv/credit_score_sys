@@ -1330,6 +1330,8 @@ export interface components {
             credit_details?: {
                 [key: string]: unknown;
             } | null;
+            /** Score Band */
+            score_band?: ("low" | "mid" | "high") | null;
         };
         /** BlacklistImportOut */
         BlacklistImportOut: {

@@ -433,6 +433,7 @@ async def test_report_only_for_application_without_bki_decision(
     assert after.status_code == 200, after.text
     body = after.json()
     assert body["bki_result"]["status"] == "ok"
+    assert body["bki_result"]["score_band"] in ("low", "mid", "high")
     assert body["bki_order"]["pending"] is False
     assert body["bki_request_state"] == "report_only"  # можно запросить ещё раз
 
@@ -450,3 +451,18 @@ async def test_no_bki_request_without_client(
             pytest.skip("клиент привязан уже при подаче — сценарий без клиента тут не воспроизвести")
     response = await _order(admin_client, session_factory, application_id, "basic", email="bki-no-client@example.com")
     assert response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("score", "band"),
+    [("383", "low"), ("449.99", "low"), ("450", "mid"), ("699", "mid"), ("700", "high"), ("845", "high")],
+)
+def test_score_band_by_rule_thresholds(score, band):
+    """Цвет плитки кредитной истории — по порогам из правил (06.12.2026)."""
+    from app.api.applications import score_band
+    from app.engine.schema import ScoreThresholdsConfig
+
+    thresholds = ScoreThresholdsConfig(enabled=True, auto_approve_above=700, auto_reject_below=450)
+    assert score_band(Decimal(score), thresholds) == band
+    off = ScoreThresholdsConfig(enabled=False, auto_approve_above=700, auto_reject_below=450)
+    assert score_band(Decimal(score), off) is None

@@ -1046,6 +1046,11 @@ class BkiResultOut(BaseModel):
     # Сводка кредитной истории (действующие и закрытые кредиты, просрочки,
     # плохие долги, обращения) — из сохранённого ответа бюро, для разворота.
     credit_details: dict[str, Any] | None = None
+    # Где балл относительно порогов из правил (score_thresholds): low — ниже
+    # порога автоотказа, mid — между порогами, high — от порога одобрения.
+    # Только для цвета плитки (решение владельца 06.12.2026); None — балла
+    # нет или пороги выключены.
+    score_band: Literal["low", "mid", "high"] | None = None
 
 
 class ApplicationDetail(BaseModel):
@@ -1210,7 +1215,31 @@ async def _bki_result(
         label=labels.get(report.report_type or "", report.report_type), score=report.score,
         requested_at=report.requested_at,
         credit_details=credit_history_details(raw) if isinstance(raw, dict) else None,
+        score_band=await _score_band(session, report.score) if report.status == "ok" else None,
     )
+
+
+async def _score_band(session: AsyncSession, score: Decimal | None) -> str | None:
+    if score is None:
+        return None
+    ruleset_row = await get_active_ruleset_version(session)
+    if ruleset_row is None:
+        return None
+    try:
+        thresholds = load_config(ruleset_row).score_thresholds
+    except ValidationError:
+        return None
+    return score_band(score, thresholds)
+
+
+def score_band(score: Decimal, thresholds) -> str | None:
+    """low — ниже auto_reject_below, high — от auto_approve_above, иначе mid."""
+    if not thresholds.enabled:
+        return None
+    value = float(score)
+    if value < thresholds.auto_reject_below:
+        return "low"
+    return "high" if value >= thresholds.auto_approve_above else "mid"
 
 
 async def _client_rating(session: AsyncSession, application: Application, *, full_pii: bool) -> ClientRatingOut | None:

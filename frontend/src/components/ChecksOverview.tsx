@@ -556,7 +556,13 @@ function BkiTile({ result, tone, action }: { result: BkiResult | null; tone: Ton
           ? "Бюро не ответило"
           : "Ошибка запроса";
   return (
-    <section className={`chk__group chk__bki chk__bki--${tone} chk__area--bki`} aria-label="Кредитная история">
+    // Цвет по баллу и порогам из правил (06.12.2026): ниже порога отказа —
+    // оранжевый, между порогами — светло-зелёный, от порога одобрения — зелёный.
+    <section
+      className={`chk__group chk__bki chk__bki--${tone}${score && result?.score_band ? ` chk__bki--band-${result.score_band}` : ""} chk__area--bki`}
+      aria-label="Кредитная история"
+      data-band={score ? (result?.score_band ?? undefined) : undefined}
+    >
       <header className="chk__group-head">
         <h3 className="chk__group-title">Кредитная история</h3>
         {result?.label && <span className="chk__bki-kind">{result.label}</span>}

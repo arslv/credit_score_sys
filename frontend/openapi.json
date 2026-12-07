@@ -3942,6 +3942,22 @@
               }
             ],
             "title": "Credit Details"
+          },
+          "score_band": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "mid",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Band"
           }
         },
         "type": "object",

@@ -5872,6 +5872,26 @@ mark {
     color-mix(in srgb, var(--color-subtle) 55%, transparent);
 }
 
+/* Балл относительно порогов из правил (06.12.2026): плитка и цифра — цветом. */
+.chk__bki--band-low { --bki-band: var(--chk-warn); }
+.chk__bki--band-mid { --bki-band: color-mix(in srgb, var(--chk-ok) 25%, #d4e157); }
+.chk__bki--band-high { --bki-band: var(--chk-ok); }
+
+.chk__bki--band-low,
+.chk__bki--band-mid,
+.chk__bki--band-high {
+  border-color: color-mix(in srgb, var(--bki-band) 45%, var(--color-border));
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--bki-band) 20%, transparent), transparent 70%),
+    color-mix(in srgb, var(--color-subtle) 55%, transparent);
+}
+
+.chk__bki--band-low .chk__bki-score,
+.chk__bki--band-mid .chk__bki-score,
+.chk__bki--band-high .chk__bki-score {
+  color: var(--bki-band);
+}
+
 .chk__bki-kind {
   padding: 1px 8px;
   border-radius: 999px;
