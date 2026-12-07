@@ -28,7 +28,7 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
     ...rating.items.filter((i) => i.points == null),
   ];
   const visible = showAll ? ordered : ordered.slice(0, VISIBLE_ITEMS);
-  const scaled = toScale(rating.total, rating.min_total, rating.max_total);
+  const scaled = toScale(rating.total, rating.max_total);
 
   return (
     <section className="cr" id="client-rating" data-testid="client-rating" aria-labelledby="client-rating-title">
@@ -84,14 +84,16 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
   );
 }
 
-// Итог — по шкале 0–1000 (решение владельца 06.12.2026: «от 0 до 1000, а не
-// от минуса до плюса»): 0 — худший возможный по скоркарте, 1000 — лучший.
+// Итог — по шкале 0–1000 (решение владельца 06–07.12.2026): доля от лучшего
+// возможного по скоркарте. 0 баллов и меньше (штрафы за возраст, прописку…)
+// — 0, максимум скоркарты — 1000. Не от худшего возможного: штрафы редкие и
+// глубокие (до −850), и обычный клиент оказывался под 800.
 // Только показ: сами баллы критериев и правила скоркарты не меняются.
 export const RATING_SCALE_MAX = 1000;
 
-export function toScale(total: number, min: number, max: number): number {
-  if (max <= min) return 0;
-  return Math.round(Math.min(1, Math.max(0, (total - min) / (max - min))) * RATING_SCALE_MAX);
+export function toScale(total: number, max: number): number {
+  if (max <= 0) return 0;
+  return Math.round(Math.min(1, Math.max(0, total / max)) * RATING_SCALE_MAX);
 }
 
 function RatingScale({ value, tone: t }: { value: number; tone: ReturnType<typeof tone> }) {
