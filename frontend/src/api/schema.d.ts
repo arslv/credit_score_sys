@@ -2636,6 +2636,16 @@ export interface components {
             tariff?: string | null;
             /** Monthlypayment */
             monthlyPayment?: number | string | null;
+            /** Markup */
+            markup?: number | string | null;
+            /** Totalprice */
+            totalPrice?: number | string | null;
+            /** Partner */
+            partner?: string | null;
+            /** Salepoint */
+            salePoint?: string | null;
+            /** Producttype */
+            productType?: string | null;
             employment?: components["schemas"]["EmploymentIn"] | null;
             /** Contacts */
             contacts?: components["schemas"]["ContactIn"][];

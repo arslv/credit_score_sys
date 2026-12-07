@@ -14,7 +14,7 @@
 snapshots stage="B", что читает стадия Б) — конвейер от формата CRM не
 зависит. Поля, которых в их API нет, но которые мы примем, если CRM начнёт их
 присылать (employment, contacts, applicant, goodsName, monthlyPayment,
-tariff), — необязательные расширения, см. контракт.
+markup, totalPrice, partner, salePoint, productType, tariff), — необязательные расширения, см. контракт.
 
 Идемпотентность (правило 11 CLAUDE.md): event_id в их запросах нет — свой
 ключ: /new-order — по orderId; /scoring — по orderId + содержимому тела
@@ -195,6 +195,14 @@ class ScoringIn(BaseModel):
     # T21: ежемесячный платёж по рассрочке из их графика; без него —
     # запасной расчёт по наценке из правил.
     monthlyPayment: Decimal | None = Field(default=None, gt=0)
+    # 07.12.2026: условия сделки из заказа CRM (merging, total_price, партнёр,
+    # точка продаж, тип продукта) — для карточки «Условия сделки». Пустое или
+    # отрицательное — как не присланное: заявку из-за них не отклоняем (422).
+    markup: Decimal | None = None
+    totalPrice: Decimal | None = None
+    partner: str | None = None
+    salePoint: str | None = None
+    productType: str | None = None
     employment: EmploymentIn | None = None
     contacts: list[ContactIn] = Field(default_factory=list)
     applicant: ApplicantPassportIn | None = None
@@ -546,6 +554,23 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
     # Внутренний формат анкеты стадии Б (тот же, что читает конвейер).
     # Поручитель у нас один — первый из guarantors; все — в сыром теле.
     employment = payload.employment.model_dump(exclude_none=True) if payload.employment else {}
+    markup = payload.markup if payload.markup is not None and payload.markup >= 0 else None
+    total_cost = payload.totalPrice if payload.totalPrice is not None and payload.totalPrice > 0 else None
+    if total_cost is None and markup is not None and payload.price is not None:
+        total_cost = payload.price + markup
+    if markup is None and total_cost is not None and payload.price is not None and total_cost >= payload.price:
+        markup = total_cost - payload.price
+    monthly = payload.monthlyPayment
+    if monthly is None and total_cost is not None and payload.period:
+        # Как у ручной заявки: (стоимость − взнос) / срок — точнее запасного
+        # расчёта по наценке из правил.
+        monthly = ((total_cost - (payload.firstPayment or Decimal("0"))) / payload.period).quantize(Decimal("0.01"))
+        if monthly <= 0:
+            monthly = None
+
+    def text(value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
     stage_b_payload = {
         "deal": {
             "goods_category_code": payload.productCategory,
@@ -553,7 +578,12 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
             "down_payment": str(payload.firstPayment) if payload.firstPayment is not None else None,
             "term_months": payload.period,
             "tariff": payload.tariff,
-            "monthly_payment": str(payload.monthlyPayment) if payload.monthlyPayment is not None else None,
+            "monthly_payment": str(monthly) if monthly is not None else None,
+            "markup": str(markup) if markup is not None else None,
+            "total_cost": str(total_cost) if total_cost is not None else None,
+            "product_type": text(payload.productType),
+            "partner": text(payload.partner),
+            "sales_point": text(payload.salePoint),
         },
         "employment": employment,
         "income": {"declared_monthly": str(payload.clientIncome)} if payload.clientIncome is not None else {},

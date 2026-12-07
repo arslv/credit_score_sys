@@ -140,6 +140,48 @@ async def test_scoring_same_body_once_changed_body_again(
     assert application.consent_bki_at is not None
 
 
+async def test_scoring_deal_terms_from_crm_order(partner_webhook_client, session_factory):
+    """07.12.2026: наценка, стоимость, партнёр, точка продаж и тип продукта из
+    заказа CRM — в анкету (deal) для карточки. Без monthlyPayment платёж
+    считается из стоимости: (стоимость − взнос) / срок."""
+    from app.models import ExternalSnapshot
+
+    external_id = new_order_id()
+    body = scoring_body(
+        external_id, price=149000, down=50000, term=6,
+        markup=22771, totalPrice=171771, partner=" Партнёр 1 ", salePoint="Точка 1", productType="PRODUCT",
+    )
+    with patch("app.tasks.stage_a.process_crm_data_task.delay"), \
+            patch("app.tasks.stage_b.process_single_application_task.delay"):
+        response = await partner_webhook_client.post(SCORING_PATH, json=body, headers=crm_headers())
+        assert response.status_code == 200, response.text
+        # Пустые/отрицательные — как не присланные, не 422.
+        odd = await partner_webhook_client.post(
+            SCORING_PATH, json=scoring_body(new_order_id(), markup=-1, totalPrice=0, partner=""),
+            headers=crm_headers(),
+        )
+        assert odd.status_code == 200, odd.text
+
+    async with session_factory() as session:
+        application = (
+            await session.execute(select(Application).where(Application.external_id == external_id))
+        ).scalars().one()
+        snapshot = (
+            await session.execute(
+                select(ExternalSnapshot).where(
+                    ExternalSnapshot.application_id == application.id, ExternalSnapshot.stage == "B",
+                )
+            )
+        ).scalars().one()
+    deal = snapshot.payload_raw["stage_b"]["deal"]
+    assert deal["markup"] == "22771"
+    assert deal["total_cost"] == "171771"
+    assert deal["monthly_payment"] == "20295.17"
+    assert deal["partner"] == "Партнёр 1"
+    assert deal["sales_point"] == "Точка 1"
+    assert deal["product_type"] == "PRODUCT"
+
+
 async def test_scoring_for_unknown_order_without_passport_is_accepted(partner_webhook_client):
     """Неизвестный orderId: заявка создаётся из самого /scoring (решение
     владельца 20.11.2026). Без паспорта applicant — тоже принимаем (03.12.2026:

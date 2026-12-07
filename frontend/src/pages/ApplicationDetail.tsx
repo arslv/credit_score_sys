@@ -323,7 +323,7 @@ export function ApplicationDetailPage() {
     latestDecision && latestDecision.outcome !== "manual_review" ? (explanation?.reason ?? null) : null;
 
   // Продукт для шапки. Наценка, стоимость, тип, партнёр и точка продаж — из
-  // анкеты (ручная заявка; CRM — когда начнёт присылать). Нет наценки —
+  // анкеты (ручная заявка или /scoring CRM, 07.12.2026). Нет наценки —
   // считаем из платежа решения: стоимость = взнос + платёж × срок (пометку
   // «расчёт» убрали по отзыву 23.11.2026).
   const deal = (stageB?.deal ?? {}) as Record<string, unknown>;
@@ -336,12 +336,15 @@ export function ApplicationDetailPage() {
   const monthly =
     monthlyFromDeal ?? (installment?.installment_payment != null ? Number(installment.installment_payment) : null);
   const markupGiven = dealNum("markup");
+  const totalGiven = dealNum("total_cost");
   const totalCost =
-    markupGiven != null
-      ? price + markupGiven
-      : monthly != null && app.term_months > 0
-        ? down + monthly * app.term_months
-        : null;
+    totalGiven != null && totalGiven > 0
+      ? totalGiven
+      : markupGiven != null
+        ? price + markupGiven
+        : monthly != null && app.term_months > 0
+          ? down + monthly * app.term_months
+          : null;
   // «|| 0» — без «−0 ₽» после округления.
   const rub = (v: number) => `${formatAmount(Math.round(v) || 0)} ₽`;
   // Условия сделки — карточкой рядом с проверками (решение владельца
