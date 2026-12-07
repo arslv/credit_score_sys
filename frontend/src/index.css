@@ -5873,7 +5873,15 @@ mark {
 }
 
 /* Балл относительно порогов из правил (06.12.2026): плитка и цифра — цветом. */
-.chk__bki--band-low { --bki-band: var(--chk-warn); }
+/* Ниже порога отказа — красно-оранжевая и заметнее (06.12.2026: «383 выглядит норм»). */
+.chk__bki--band-low { --bki-band: color-mix(in srgb, var(--chk-bad) 70%, var(--chk-warn)); }
+
+.chk__bki--band-low {
+  border-color: color-mix(in srgb, var(--bki-band) 70%, var(--color-border)) !important;
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--bki-band) 32%, transparent), transparent 75%),
+    color-mix(in srgb, var(--bki-band) 8%, var(--color-subtle)) !important;
+}
 .chk__bki--band-mid { --bki-band: color-mix(in srgb, var(--chk-ok) 25%, #d4e157); }
 .chk__bki--band-high { --bki-band: var(--chk-ok); }
 
