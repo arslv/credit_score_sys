@@ -25,7 +25,7 @@ test("карточка: блок «Рейтинг клиента» с суммо
   // 07.12.2026: у сид-заявки нет ни работы, ни контактов — рейтинг ниже 200,
   // поручителя из CRM нет: красная строка в шапке с причиной.
   await expect(page.getByTestId("guarantor-required")).toContainText("Требуется поручитель");
-  await expect(page.getByTestId("guarantor-required")).toContainText("(порог 200)");
+  await expect(page.getByTestId("guarantor-required")).toContainText("Требуется поручитель: рейтинг 0 из 1000.");
   // 08.12.2026: «Что сделать дальше» — поручитель среди шагов.
   await expect(page.getByTestId("next-steps")).toContainText("Поручитель");
   await expect(page.locator("#chk-guarantor")).toContainText("Не указан");

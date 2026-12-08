@@ -44,9 +44,6 @@ function BkiTag() {
 }
 
 
-// Статусы, которые просто повторяют последнее решение системы.
-const STATUS_MIRRORS_DECISION = new Set(["approved", "gray_zone", "rejected_a", "rejected_b", "to_operator"]);
-
 function verdictTone(outcome: string | undefined): string {
   if (outcome === "approve") return "pf-verdict--ok";
   if (outcome === "reject") return "pf-verdict--bad";
@@ -243,6 +240,13 @@ export function ApplicationDetailPage() {
   const birthDate = ocrValue(app.ocr_result?.fields ?? null, "birth_date");
   const age = birthDate ? ageYears(birthDate, new Date()) : null;
   const guarantorNeeded = (app.client_rating?.guarantor_reasons.length ?? 0) > 0;
+  // Почему нужен поручитель — коротко: возраст, прописка…; рейтинг — только
+  // если других причин нет (08.12.2026).
+  const guarantorReasons = (app.client_rating?.guarantor_reasons ?? []).map((r) => r.reason);
+  const specificReasons = guarantorReasons.filter((r) => !r.startsWith("Рейтинг "));
+  const guarantorWhy = (specificReasons.length > 0 ? specificReasons : guarantorReasons.map((r) => r.replace(/ \(порог \d+\)$/, "")))
+    .map((r) => r[0]!.toLowerCase() + r.slice(1))
+    .join("; ");
   const profileRows = clientBlock.filter((row) => row.label !== "ФИО");
   const innFound = Boolean(innOf("applicant", null));
 
@@ -515,19 +519,15 @@ export function ApplicationDetailPage() {
                   ))}
               </p>
               <div className="ah__tags">
-                {!STATUS_MIRRORS_DECISION.has(app.status) && (
-                  <Badge value={app.status} label={applicationStatusLabel(app.status)} />
-                )}
                 {innFound && <span className="pill pill-ok">ИНН найден</span>}
                 {app.has_guarantor && <span className="pill pill-mute">есть поручитель</span>}
               </div>
-              {/* 07.12.2026: нужен поручитель, а из CRM он не пришёл — красным,
-                  с причинами (рейтинг, возраст, прописка). */}
+              {/* Нужен поручитель, а из CRM он не пришёл — красным, только почему
+                  (08.12.2026: без рейтинга, если есть причина конкретнее). */}
               {guarantorNeeded && !app.has_guarantor && (
                 <p className="alert ah__guarantor-alert" role="alert" data-testid="guarantor-required">
                   <strong>Требуется поручитель:</strong>{" "}
-                  {app.client_rating!.guarantor_reasons.map((r) => r.reason[0]!.toLowerCase() + r.reason.slice(1)).join("; ")}.
-                  {app.client_rating!.guarantor_required_for_approval && " Автоодобрение недоступно."}
+                  {guarantorWhy}.
                 </p>
               )}
             </div>
