@@ -444,6 +444,11 @@ async def test_versions_endpoint_no_conflict_when_file_only_lags_behind_admin_ed
     response = await admin_client.get("/api/rulesets/versions")
     assert response.status_code == 200
     assert response.json()["file_conflict"]["conflict"] is False
+    # «Состояние системы» — та же проверка (сервер 08.12.2026: там висело
+    # «правила отличаются от файла», когда в «Правилах» плашки не было).
+    status_response = await admin_client.get("/api/system/status")
+    assert status_response.status_code == 200
+    assert status_response.json()["ruleset_matches_file"] is True
 
 
 async def test_versions_endpoint_shows_file_conflict_when_file_has_new_rules(
@@ -463,6 +468,9 @@ async def test_versions_endpoint_shows_file_conflict_when_file_has_new_rules(
     body = response.json()
     assert body["file_conflict"]["conflict"] is True
     assert body["file_conflict"]["reason"] == "human_edits"
+    status_response = await admin_client.get("/api/system/status")
+    assert status_response.status_code == 200
+    assert status_response.json()["ruleset_matches_file"] is False
 
 
 async def test_versions_endpoint_shows_no_conflict_when_active_matches_file(

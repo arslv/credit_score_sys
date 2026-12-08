@@ -39,7 +39,7 @@ from app.db import get_session, get_sessionmaker
 from app.engine.pipeline import find_stuck_ocr_application_ids
 from app.engine.schema import load_ruleset_from_yaml
 from app.engine.state_machine import ALLOWED_TRANSITIONS
-from app.engine.versions import compute_config_hash, get_active_ruleset_version, load_config
+from app.engine.versions import file_new_paths_vs_db, get_active_ruleset_version, load_config
 from app.models import (
     Application,
     BkiReport,
@@ -118,7 +118,7 @@ async def get_system_status(
     if ruleset_row is not None:
         try:
             file_config = load_ruleset_from_yaml(settings.ruleset_path)
-            ruleset_matches_file = compute_config_hash(file_config) == ruleset_row.config_hash
+            ruleset_matches_file = not await file_new_paths_vs_db(session, file_config)
         except Exception:
             ruleset_matches_file = False
 

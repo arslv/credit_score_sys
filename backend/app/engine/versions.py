@@ -174,6 +174,24 @@ def compare_file_with_active(
     return FileVsActive.FILE_AHEAD
 
 
+async def file_new_paths_vs_db(session: AsyncSession, file_config: RulesetConfig) -> list[str]:
+    """Что в файле правил есть нового, чего нет в действующих правилах. Одна
+    проверка для плашки в «Правилах» (app/api/rulesets.py::list_versions) и
+    для «Состояния системы» (app/api/system.py, /health) — чтобы они не
+    расходились (сервер 08.12.2026: в «Правилах» плашки нет, а «Состояние
+    системы» по хешу целиком писало «правила отличаются от файла»).
+
+    Пусто — внимания не нужно: файл совпадает с активной версией, или
+    следующий деплой сам заведёт его версией, или всё из файла уже было в
+    какой-то версии (файл просто отстал от правок в админке)."""
+    active = await get_active_ruleset_version(session)
+    verdict = compare_file_with_active(file_config, compute_config_hash(file_config), active)
+    if verdict not in (FileVsActive.HUMAN_EDITS, FileVsActive.FILE_OLDER):
+        return []
+    configs = list((await session.execute(select(RulesetVersion.config))).scalars())
+    return file_new_value_paths(file_config, configs)
+
+
 class RulesetSyncResult(StrEnum):
     UNCHANGED = "unchanged"
     CREATED = "created"

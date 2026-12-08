@@ -28,7 +28,7 @@ from app.api.system import router as system_router
 from app.config import get_settings
 from app.db import get_engine, get_sessionmaker
 from app.engine.schema import load_ruleset_from_yaml
-from app.engine.versions import compute_config_hash, get_active_ruleset_version, load_config, sync_ruleset_from_file
+from app.engine.versions import file_new_paths_vs_db, get_active_ruleset_version, load_config, sync_ruleset_from_file
 from app.logging import configure_logging
 from app.redis import get_redis
 from app.registries.sync import is_registry_stale
@@ -155,14 +155,15 @@ async def health(response: Response) -> dict:
             session_factory = get_sessionmaker()
             async with session_factory() as session:
                 ruleset_row = await get_active_ruleset_version(session)
+                if ruleset_row is not None:
+                    try:
+                        file_config = load_ruleset_from_yaml(settings.ruleset_path)
+                        ruleset_info["matches_file"] = not await file_new_paths_vs_db(session, file_config)
+                    except Exception:
+                        ruleset_info["matches_file"] = False
 
             if ruleset_row is not None:
                 ruleset_info["active_version"] = ruleset_row.version
-                try:
-                    file_config = load_ruleset_from_yaml(settings.ruleset_path)
-                    ruleset_info["matches_file"] = compute_config_hash(file_config) == ruleset_row.config_hash
-                except Exception:
-                    ruleset_info["matches_file"] = False
                 if not ruleset_info["matches_file"]:
                     degraded = True
                     logger.warning("ruleset_mismatch", active_version=ruleset_row.version)

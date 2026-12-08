@@ -21,7 +21,7 @@ from app.engine.versions import (
     FileVsActive,
     compare_file_with_active,
     compute_config_hash,
-    file_new_value_paths,
+    file_new_paths_vs_db,
     get_active_ruleset_version,
     load_config,
     save_ruleset_version,
@@ -399,26 +399,13 @@ async def list_versions(
             from app.engine.schema import load_ruleset_from_yaml
 
             file_config = load_ruleset_from_yaml(settings.ruleset_path)
-            file_hash = compute_config_hash(file_config)
-            verdict = compare_file_with_active(file_config, file_hash, active)
-            # Та же классификация, что у sync_ruleset_from_file при старте.
-            # Конфликт — когда следующий деплой сам файл НЕ подхватит: поверх
-            # файла ручные правки (human_edits) или дата в файле раньше
-            # активной версии (file_older). Иначе (хеш отличается, автора нет,
-            # дата не раньше) — обычная досинхронизация при следующем деплое,
-            # риск-менеджеру тут нечего решать.
-            # И только если в файле есть что-то новое: файл с правилами одной
-            # из прошлых версий просто отстал от правок в админке — это не
-            # повод для плашки (сервер 05.12.2026: после смены порогов в
-            # админке плашка висела всегда, хотя принимать было нечего).
-            # 07.12.2026: «новое» — по каждой настройке, а не по файлу целиком
-            # (app/engine/versions.py::file_new_value_paths).
-            new_paths = (
-                file_new_value_paths(
-                    file_config, list((await session.execute(select(RulesetVersion.config))).scalars())
-                )
-                if verdict in (FileVsActive.HUMAN_EDITS, FileVsActive.FILE_OLDER) else []
-            )
+            verdict = compare_file_with_active(file_config, compute_config_hash(file_config), active)
+            # Конфликт — когда следующий деплой сам файл НЕ подхватит (поверх
+            # файла ручные правки или дата в файле раньше активной версии) и в
+            # файле есть значение, которого не было ни в одной версии
+            # (app/engine/versions.py::file_new_paths_vs_db — та же проверка,
+            # что у «Состояния системы»).
+            new_paths = await file_new_paths_vs_db(session, file_config)
             if new_paths:
                 file_conflict["new_paths"] = new_paths
                 file_conflict["conflict"] = True
