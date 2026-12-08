@@ -188,6 +188,7 @@ export function ChecksOverview({
   rowActions = {},
   prior = [],
   deal = null,
+  nextSteps = null,
 }: {
   passport: PassportCheck[];
   checks: CheckRow[];
@@ -206,6 +207,8 @@ export function ChecksOverview({
   prior?: PriorCheck[];
   /** Условия сделки — третья колонка рядом с проверками. */
   deal?: ReactNode;
+  /** «Что сделать дальше» — под паспортом и перечнями (08.12.2026). */
+  nextSteps?: ReactNode;
 }) {
   // МВД (отменённый реестр) не показываем — паспорт ниже по пунктам.
   const current = latest(
@@ -365,6 +368,7 @@ export function ChecksOverview({
             sections={COMBINED.map((title) => byTitle.get(title)).filter((x): x is { title: string; rows: Row[] } => !!x)}
             actions={rowActions}
           />
+          {nextSteps}
         </div>
         {deal && <div className="chk__col">{deal}</div>}
         {sections
@@ -482,7 +486,8 @@ function RowList({ rows, rowTones, actions }: { rows: Row[]; rowTones: Tone[]; a
       {rows.map((row, i) => {
         const tone = rowTones[i]!;
         return (
-          <li key={row.key} className={`chk__row chk__row--${tone}`}>
+          // id — для перехода из «Что сделать дальше».
+          <li key={row.key} id={`chk-row-${row.key}`} className={`chk__row chk__row--${tone}`}>
             <StatusIcon tone={tone} />
             <div className="chk__body">
               <div className="chk__name" title={row.hint}>
@@ -559,6 +564,7 @@ function BkiTile({ result, tone, action }: { result: BkiResult | null; tone: Ton
     // Цвет по баллу и порогам из правил (06.12.2026): ниже порога отказа —
     // оранжевый, между порогами — светло-зелёный, от порога одобрения — зелёный.
     <section
+      id="chk-bki"
       className={`chk__group chk__bki chk__bki--${tone}${score && result?.score_band ? ` chk__bki--band-${result.score_band}` : ""} chk__area--bki`}
       aria-label="Кредитная история"
       data-band={score ? (result?.score_band ?? undefined) : undefined}

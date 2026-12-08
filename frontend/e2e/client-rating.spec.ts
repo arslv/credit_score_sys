@@ -26,4 +26,6 @@ test("карточка: блок «Рейтинг клиента» с суммо
   // поручителя из CRM нет: красная строка в шапке с причиной.
   await expect(page.getByTestId("guarantor-required")).toContainText("Требуется поручитель");
   await expect(page.getByTestId("guarantor-required")).toContainText("(порог 200)");
+  // 08.12.2026: «Что сделать дальше» — поручитель среди шагов.
+  await expect(page.getByTestId("next-steps")).toContainText("Получить поручителя");
 });

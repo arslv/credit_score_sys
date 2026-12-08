@@ -8709,3 +8709,163 @@ mark {
   margin: var(--space-2) 0 0;
   line-height: 1.4;
 }
+
+/* ── «Что сделать дальше» (08.12.2026): шаги до конца проверки — в средней
+   колонке «Проверок», под паспортом и перечнями. Текущий шаг — акцентом,
+   ожидание (CRM, бюро) — часами, сделанное — внизу, приглушённо. */
+.nx {
+  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 7%, transparent), transparent 70%),
+    color-mix(in srgb, var(--color-subtle) 55%, transparent);
+}
+
+.nx__bar {
+  height: 4px;
+  margin: -2px 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  overflow: hidden;
+}
+
+.nx__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--chk-ok);
+  transition: width 0.4s ease;
+}
+
+.nx__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx__step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.nx__step--current {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.nx__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-text) 9%, transparent);
+}
+
+.nx__step--current .nx__mark {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.nx__mark--wait {
+  color: var(--chk-warn);
+  background: color-mix(in srgb, var(--chk-warn) 16%, transparent);
+}
+
+.nx__mark--done {
+  color: var(--chk-ok);
+  background: color-mix(in srgb, var(--chk-ok) 16%, transparent);
+}
+
+.nx__mark--small {
+  width: 18px;
+  height: 18px;
+}
+
+.nx__title {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.nx__hint {
+  margin-top: 2px;
+  font-size: var(--font-xs);
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+.nx__btn {
+  white-space: nowrap;
+}
+
+.nx__done {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 10px 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent);
+  list-style: none;
+}
+
+.nx__done-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.nx__all-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--chk-ok);
+}
+
+/* Переход из шагов к проверке — короткая подсветка строки / плитки. */
+.is-flash {
+  animation: nx-flash 1.8s ease-out;
+}
+
+@keyframes nx-flash {
+  0%, 25% {
+    box-shadow: 0 0 0 2px var(--color-accent);
+    background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@media (max-width: 1100px) {
+  .chk__grid {
+    grid-template-areas:
+      "next next"
+      "deal bki"
+      "ids debts";
+    grid-template-rows: auto auto 1fr;
+  }
+  .chk__area--next { grid-area: next; }
+}
+
+@media (max-width: 700px) {
+  .chk__grid {
+    grid-template-areas: "next" "deal" "bki" "debts" "ids";
+  }
+}
