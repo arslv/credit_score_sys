@@ -163,7 +163,10 @@ def compute_client_rating(
 
     # --- работа ---------------------------------------------------------------
     employment = stage_b.get("employment") or {}
-    work_text = " ".join(str(employment.get(k) or "") for k in ("employer", "position")).strip()
+    # Место работы и должность — через запятую: так и показывается в карточке.
+    work_text = ", ".join(
+        str(employment.get(k)).strip() for k in ("employer", "position") if str(employment.get(k) or "").strip()
+    )
     employment_type = employment.get("type")
     if not stage_b:
         items.append(RatingItem("work", "Работа", None, "появится после «Рассмотреть»", None))

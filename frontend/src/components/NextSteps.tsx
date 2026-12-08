@@ -52,7 +52,6 @@ function StepLink({ step, className, children }: { step: Step; className: string
 
 export function NextSteps({ steps }: { steps: Step[] }) {
   if (steps.length === 0) return null;
-  const done = steps.filter((s) => s.state === "done").length;
   const next = steps.find((s) => s.state === "todo") ?? steps.find((s) => s.state === "wait");
   const allDone = next === undefined;
 
@@ -60,14 +59,11 @@ export function NextSteps({ steps }: { steps: Step[] }) {
     <section className={`nx nx--${allDone ? "done" : next.state}`} aria-labelledby="nx-title" data-testid="next-steps">
       <div className="nx__hero">
         <span className="nx__icon" aria-hidden="true">
-          {allDone ? <Check size={20} /> : next.state === "wait" ? <Clock size={20} /> : steps.indexOf(next) + 1}
+          {allDone ? <Check size={15} /> : next.state === "wait" ? <Clock size={15} /> : steps.indexOf(next) + 1}
         </span>
         <div className="nx__text">
           <span className="nx__eyebrow">
             {allDone ? "Проверка завершена" : next.state === "wait" ? "Ждём ответ" : "Следующий шаг"}
-            <span className="nx__progress">
-              готово {done} из {steps.length}
-            </span>
           </span>
           <h3 id="nx-title" className="nx__headline">
             {allDone ? "Всё проверено" : (next.cta ?? next.title)}

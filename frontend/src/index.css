@@ -7462,10 +7462,16 @@ mark {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
+/* Плитки ряда — одной высоты: значение (может переноситься — ничего не
+   обрезаем) занимает середину, полоска всегда внизу (08.12.2026). */
 .cr-item {
-  grid-template-rows: auto auto 4px;
-  align-content: start;
-  min-height: 72px;
+  grid-template-rows: auto 1fr 4px;
+  min-height: 76px;
+}
+
+.cr-item .cr-item__value {
+  align-self: start;
+  line-height: 1.35;
 }
 
 .cr-item--none .cr-item__title {
@@ -8713,8 +8719,11 @@ mark {
 /* ── «Что сделать дальше» (08.12.2026): полоса шагов над колонками
    «Проверок» — коротко, по порядку; текущий шаг — акцентом, ожидание (CRM,
    бюро) — часами, сделанное — галочкой. */
+/* Компактно, по ширине содержимого (08.12.2026: «слишком большой»). */
 .nx {
   --nx-tone: var(--color-accent);
+  width: fit-content;
+  max-width: 100%;
   margin: 0 0 var(--space-4);
   border: 1px solid color-mix(in srgb, var(--nx-tone) 30%, var(--color-border));
   border-radius: 14px;
@@ -8734,8 +8743,8 @@ mark {
 .nx__hero {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
+  gap: 12px;
+  padding: 10px 14px;
   background: linear-gradient(100deg, color-mix(in srgb, var(--nx-tone) 16%, transparent), transparent 70%);
 }
 
@@ -8745,24 +8754,24 @@ mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin: 4px;
+  width: 30px;
+  height: 30px;
+  margin: 3px;
   border-radius: 50%;
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 750;
   line-height: 1;
   color: var(--color-on-accent);
   background: linear-gradient(145deg, color-mix(in srgb, var(--nx-tone) 80%, white), var(--nx-tone));
   box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--nx-tone) 22%, transparent),
-    0 4px 14px color-mix(in srgb, var(--nx-tone) 35%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--nx-tone) 22%, transparent),
+    0 3px 10px color-mix(in srgb, var(--nx-tone) 30%, transparent);
 }
 
 .nx__text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -8770,26 +8779,16 @@ mark {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--nx-tone);
 }
 
-.nx__progress {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-}
-
 .nx__headline {
   margin: 0;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: 0;
@@ -8800,10 +8799,10 @@ mark {
 .nx__cta {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  padding: 9px 16px;
-  font-size: var(--font-md);
+  gap: 6px;
+  margin-left: 12px;
+  padding: 6px 12px;
+  font-size: var(--font-sm);
   white-space: nowrap;
 }
 
@@ -8813,7 +8812,7 @@ mark {
   flex-wrap: wrap;
   gap: 6px;
   margin: 0;
-  padding: 10px 18px 12px;
+  padding: 8px 14px 10px;
   list-style: none;
   border-top: 1px solid color-mix(in srgb, var(--color-text) 7%, transparent);
 }

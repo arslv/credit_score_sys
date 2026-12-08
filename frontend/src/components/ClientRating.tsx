@@ -12,6 +12,27 @@ function tone(points: number | null | undefined): "up" | "down" | "zero" | "none
   return points > 0 ? "up" : points < 0 ? "down" : "zero";
 }
 
+// Значение из анкеты CRM — как читается, а не как пришло (08.12.2026):
+// лишние пробелы убираем, «ВСЁ ЗАГЛАВНЫМИ» — в обычный регистр (короткие
+// слова до 3 букв — аббревиатуры: ИП, ООО, МВД — оставляем, кроме предлогов
+// и союзов), первая буква — заглавная.
+const SMALL_WORDS = new Set(["в", "во", "на", "с", "со", "и", "по", "за", "от", "до", "из", "у", "к", "ко", "о", "об", "при", "под", "над", "для", "без"]);
+
+function readable(text: string): string {
+  let t = text.replace(/\s+/g, " ").replace(/\s+,/g, ",").trim();
+  const letters = t.replace(/[^A-Za-zА-Яа-яЁё]/g, "");
+  if (letters.length > 3 && letters === letters.toUpperCase()) {
+    t = t
+      .split(" ")
+      .map((w) => {
+        const bare = w.replace(/[^A-Za-zА-Яа-яЁё]/g, "");
+        return bare.length <= 3 && !SMALL_WORDS.has(bare.toLowerCase()) ? w : w.toLowerCase();
+      })
+      .join(" ");
+  }
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 // Сколько плиток видно сразу; остальные — по кнопке. Критериев станет
 // больше, когда CRM пришлёт полную скоркарту.
 const VISIBLE_ITEMS = 8;
@@ -58,7 +79,7 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
                   </>
                 )}
               </span>
-              <span className="cr-item__value">{item.points != null && item.value != null ? item.value : "—"}</span>
+              <span className="cr-item__value">{item.points != null && item.value != null ? readable(item.value) : "—"}</span>
               {/* Сколько набрано из возможного по критерию — полоской. */}
               <span className="cr-item__bar" aria-hidden="true">
                 {item.points != null && item.max_points > item.min_points && (

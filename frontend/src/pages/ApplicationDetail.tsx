@@ -248,7 +248,6 @@ export function ApplicationDetailPage() {
     .map((r) => r[0]!.toLowerCase() + r.slice(1))
     .join("; ");
   const profileRows = clientBlock.filter((row) => row.label !== "ФИО");
-  const innFound = Boolean(innOf("applicant", null));
 
   // Ручные проверки (16.11.2026) — не отдельной карточкой, а кнопками под
   // своей строкой в «Проверках» → «Долги и банкротство».
@@ -520,7 +519,6 @@ export function ApplicationDetailPage() {
                   ))}
               </p>
               <div className="ah__tags">
-                {innFound && <span className="pill pill-ok">ИНН найден</span>}
                 {app.has_guarantor && <span className="pill pill-mute">есть поручитель</span>}
               </div>
               {/* Нужен поручитель, а из CRM он не пришёл — красным, только почему
