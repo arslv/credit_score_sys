@@ -244,7 +244,7 @@ export function ApplicationDetailPage() {
   // если других причин нет (08.12.2026).
   const guarantorReasons = (app.client_rating?.guarantor_reasons ?? []).map((r) => r.reason);
   const specificReasons = guarantorReasons.filter((r) => !r.startsWith("Рейтинг "));
-  const guarantorWhy = (specificReasons.length > 0 ? specificReasons : guarantorReasons.map((r) => r.replace(/ \(порог \d+\)$/, "")))
+  const guarantorWhy = (specificReasons.length > 0 ? specificReasons : guarantorReasons.map((r) => r.replace(/ \(порог -?\d+\)$/, "")))
     .map((r) => r[0]!.toLowerCase() + r.slice(1))
     .join("; ");
   const profileRows = clientBlock.filter((row) => row.label !== "ФИО");

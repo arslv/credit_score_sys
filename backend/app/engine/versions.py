@@ -51,6 +51,22 @@ def _leaves(data: Any, prefix: str = "") -> dict[str, str]:
     return {prefix: json.dumps(data, sort_keys=True, ensure_ascii=False)}
 
 
+# Тарифы убраны 05.12.2026: в старых версиях они есть, в файле — нет. Это не
+# настройка, которую можно «принять» или поменять в админке, — в сравнении
+# «нового в файле» не участвуют. Наценка старых версий — markup_pct тарифа
+# по умолчанию — сравнивается как limits.fallback_markup_pct (ровно так её и
+# читает RulesetConfig.installment_markup_pct).
+_LEGACY_FIELDS = ("tariffs", "default_tariff")
+
+
+def _comparable(config: RulesetConfig) -> dict[str, Any]:
+    data = config.model_dump(mode="json")
+    for field in (*_HASH_EXCLUDED_FIELDS, *_LEGACY_FIELDS):
+        data.pop(field, None)
+    data["limits"]["fallback_markup_pct"] = config.installment_markup_pct()
+    return data
+
+
 def file_has_new_values(file_config: RulesetConfig, version_configs: list[dict]) -> bool:
     return bool(file_new_value_paths(file_config, version_configs))
 
@@ -65,14 +81,12 @@ def file_new_value_paths(file_config: RulesetConfig, version_configs: list[dict]
     seen: dict[str, set[str]] = {}
     for raw in version_configs:
         try:
-            data = RulesetConfig.model_validate(raw).model_dump(mode="json")
+            data = _comparable(RulesetConfig.model_validate(raw))
         except ValidationError:
             continue
         for path, value in _leaves(data).items():
             seen.setdefault(path, set()).add(value)
-    file_data = file_config.model_dump(mode="json")
-    for field in _HASH_EXCLUDED_FIELDS:
-        file_data.pop(field, None)
+    file_data = _comparable(file_config)
     return [path for path, value in _leaves(file_data).items() if value not in seen.get(path, ())]
 
 

@@ -16,16 +16,15 @@ test("карточка: блок «Рейтинг клиента» с суммо
   for (const criterion of ["Возраст", "Контакты", "Работа", "Прописка"]) {
     await expect(rating.locator(".cr-item__title", { hasText: criterion })).toBeVisible();
   }
-  // Итог — по шкале 0–1000 (06.12.2026): число «из 1000» и шкала 0 — 1000
-  // с меткой клиента, без минусов и плюсов.
-  await expect(rating.locator(".cr__unit")).toHaveText("из 1000");
-  await expect(rating.locator(".cr__number")).toHaveText(/^\d{1,4}$/);
+  // Итог — сама сумма баллов скоркарты (08.12.2026): «N из 600», шкала 0 — 600.
+  await expect(rating.locator(".cr__unit")).toHaveText("из 600");
+  await expect(rating.locator(".cr__number")).toHaveText(/^−?\d{1,3}$/);
   await expect(rating.locator(".cr-scale__marker")).toHaveCount(1);
-  await expect(rating.locator(".cr-scale__labels")).toHaveText("01000");
-  // 07.12.2026: у сид-заявки нет ни работы, ни контактов — рейтинг ниже 200,
+  await expect(rating.locator(".cr-scale__labels")).toHaveText("0600");
+  // 07.12.2026: у сид-заявки нет ни работы, ни контактов — рейтинг ниже порога,
   // поручителя из CRM нет: красная строка в шапке с причиной.
   await expect(page.getByTestId("guarantor-required")).toContainText("Требуется поручитель");
-  await expect(page.getByTestId("guarantor-required")).toContainText("Требуется поручитель: рейтинг 0 из 1000.");
+  await expect(page.getByTestId("guarantor-required")).toContainText(/Требуется поручитель: рейтинг -?\d+ из 600\./);
   // 08.12.2026: «Что сделать дальше» — поручитель среди шагов.
   await expect(page.getByTestId("next-steps")).toContainText("Поручитель");
   await expect(page.locator("#chk-guarantor")).toContainText("Не указан");

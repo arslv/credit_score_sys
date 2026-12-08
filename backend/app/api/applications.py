@@ -999,8 +999,6 @@ class ClientRatingOut(BaseModel):
     # T23: границы суммы по правилам — от худшего до лучшего клиента.
     min_total: int
     max_total: int
-    # Итог по шкале 0–1000, как показывается в карточке.
-    scaled: int
     items: list[ClientRatingItemOut]
     guarantor_reasons: list[GuarantorReasonOut]
     # Без поручителя при причинах выше одобрения нет (правила, 07.12.2026).
@@ -1261,7 +1259,7 @@ async def _client_rating(session: AsyncSession, application: Application, *, ful
 
     rating = await rating_for_application(session, application, config)
     return ClientRatingOut(
-        total=rating.total, min_total=rating.min_total, max_total=rating.max_total, scaled=rating.scaled,
+        total=rating.total, min_total=rating.min_total, max_total=rating.max_total,
         guarantor_required_for_approval=config.guarantor_required_for_approval,
         items=[
             ClientRatingItemOut(

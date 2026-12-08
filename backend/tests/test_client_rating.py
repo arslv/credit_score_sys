@@ -173,30 +173,33 @@ def test_young_client_expensive_phone_requests_guarantor(config):
 
 
 def test_low_rating_requires_guarantor(config):
-    """Решение владельца 07.12.2026: рейтинг ниже порога (шкала 0–1000) —
-    нужен поручитель; с поручителем в анкете причина выполнена."""
-    assert config.guarantor_required_below == 200
+    """Решение владельца 07.12.2026: рейтинг ниже порога — нужен поручитель;
+    с поручителем в анкете причина выполнена. Рейтинг — сама сумма баллов
+    (08.12.2026), без пересчёта в другую шкалу."""
+    assert config.guarantor_required_below == 120
     assert config.guarantor_required_for_approval is True
-    # 45 лет, Махачкала, госработа, родители и брат: 600 из 600 — 1000.
+    # 45 лет, Махачкала, госработа, родители и брат: 600 из 600.
     good = _rate(config, age=45, stage_b=_stage_b(relations=("parent", "sibling"), employer="Школа", position="учитель"))
-    assert good.scaled == 1000
+    assert (good.total, good.max_total) == (600, 600)
     assert not good.guarantor_reasons
-    # 25 лет, Махачкала, курьер, без номеров родителей: 0 + 100 + 0 − 150 → 0.
+    # 25 лет, Махачкала, курьер, только друзья: 0 + 100 + 0 − 150 = −50.
     weak_stage_b = _stage_b(relations=("friend",), employer="Доставка", position="курьер")
     weak = _rate(config, age=25, stage_b=weak_stage_b)
-    assert weak.scaled == 0
-    assert [r.reason for r in weak.guarantor_reasons] == ["Рейтинг 0 из 1000 (порог 200)"]
+    assert weak.total == -50
+    assert [r.reason for r in weak.guarantor_reasons] == ["Рейтинг -50 из 600 (порог 120)"]
     assert not weak.guarantor_reasons[0].satisfied
     with_guarantor = _rate(config, age=25, stage_b={**weak_stage_b, "guarantor": {"last_name": "Х"}})
     assert with_guarantor.guarantor_reasons[0].satisfied
 
 
 def test_rating_threshold_boundary_and_off(config):
-    # 119 из 600 → 198; 121 → 202 (половина — вверх, как Math.round на фронте).
-    from app.engine.client_rating import scaled_total
-    assert scaled_total(119, 600) == 198
-    assert scaled_total(121, 600) == 202
-    assert scaled_total(-50, 600) == 0 and scaled_total(700, 600) == 1000
+    # Порог — в баллах скоркарты: ровно на пороге поручитель не нужен, на балл ниже — нужен.
+    stage_b = _stage_b(relations=("parent", "sibling"), employer="Школа", position="учитель")
+    total = _rate(config, age=45, stage_b=stage_b).total
+    at = config.model_copy(update={"guarantor_required_below": total})
+    above = config.model_copy(update={"guarantor_required_below": total + 1})
+    assert not _other_reasons(_rate(at, age=45, stage_b=stage_b)) and not _rate(at, age=45, stage_b=stage_b).guarantor_reasons
+    assert [r.reason for r in _rate(above, age=45, stage_b=stage_b).guarantor_reasons] == [f"Рейтинг {total} из 600 (порог {total + 1})"]
     off = config.model_copy(update={"guarantor_required_below": None})
     assert not _other_reasons(_rate(off, age=25)) and not _rate(off, age=25).guarantor_reasons
 

@@ -1632,8 +1632,6 @@ export interface components {
             min_total: number;
             /** Max Total */
             max_total: number;
-            /** Scaled */
-            scaled: number;
             /** Items */
             items: components["schemas"]["ClientRatingItemOut"][];
             /** Guarantor Reasons */

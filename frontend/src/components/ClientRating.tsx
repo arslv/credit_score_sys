@@ -28,8 +28,6 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
     ...rating.items.filter((i) => i.points == null),
   ];
   const visible = showAll ? ordered : ordered.slice(0, VISIBLE_ITEMS);
-  // Шкалу считает сервер (тот же порог «нужен поручитель», 07.12.2026).
-  const scaled = rating.scaled;
 
   return (
     <section className="cr" id="client-rating" data-testid="client-rating" aria-labelledby="client-rating-title">
@@ -38,12 +36,12 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
           Рейтинг клиента
         </h2>
         <div className="cr__total">
-          <span className={`cr__number cr__number--${tone(rating.total)}`} title={`по скоркарте: ${signed(rating.total)}`}>
-            {scaled}
+          <span className={`cr__number cr__number--${tone(rating.total)}`}>
+            {rating.total < 0 ? `−${Math.abs(rating.total)}` : rating.total}
           </span>
-          <span className="cr__unit">из {RATING_SCALE_MAX}</span>
+          <span className="cr__unit">из {rating.max_total}</span>
         </div>
-        <RatingScale value={scaled} tone={tone(rating.total)} />
+        <RatingScale value={rating.total} max={rating.max_total} tone={tone(rating.total)} />
       </div>
 
       <div className="cr__items">
@@ -85,24 +83,21 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
   );
 }
 
-// Итог — по шкале 0–1000 (решение владельца 06–07.12.2026): доля от лучшего
-// возможного по скоркарте. 0 баллов и меньше (штрафы за возраст, прописку…)
-// — 0, максимум скоркарты — 1000. Не от худшего возможного: штрафы редкие и
-// глубокие (до −850), и обычный клиент оказывался под 800. Считает сервер
-// (app/engine/client_rating.py::scaled_total) — по нему же порог поручителя.
-export const RATING_SCALE_MAX = 1000;
-
-function RatingScale({ value, tone: t }: { value: number; tone: ReturnType<typeof tone> }) {
-  const at = (value / RATING_SCALE_MAX) * 100;
+// Итог — сама сумма баллов скоркарты (решение владельца 08.12.2026): «160 из
+// 600», без пересчёта в другую шкалу; порог поручителя — в тех же баллах.
+// Полоса — от 0 до лучшего возможного; ниже нуля (штрафы за возраст,
+// прописку…) — маркер у левого края, красным.
+function RatingScale({ value, max, tone: t }: { value: number; max: number; tone: ReturnType<typeof tone> }) {
+  const at = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
-    <div className="cr-scale" aria-label={`Рейтинг ${value} из ${RATING_SCALE_MAX}`}>
+    <div className="cr-scale" aria-label={`Рейтинг ${value} из ${max}`}>
       <div className="cr-scale__track">
         <span className={`cr-scale__fill cr-scale__fill--${t === "down" ? "down" : "up"}`} style={{ left: 0, width: `${at}%` }} />
         <span className={`cr-scale__marker cr-scale__marker--${t}`} style={{ left: `${at}%` }} />
       </div>
       <div className="cr-scale__labels">
-        <span title="худший возможный">0</span>
-        <span title="лучший возможный">{RATING_SCALE_MAX}</span>
+        <span>0</span>
+        <span title="лучший возможный">{max}</span>
       </div>
       <div className="cr-scale__hint">
         <span>← хуже</span>

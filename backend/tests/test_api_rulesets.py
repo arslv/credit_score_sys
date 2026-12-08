@@ -763,3 +763,23 @@ def test_file_new_values_counted_per_setting():
     assert not file_has_new_values(file_config, [old_version, admin_edit])
     # В файле значение, которого не было ни в одной версии, — новое.
     assert file_has_new_values(file_config, [old_version])
+
+
+def test_file_new_values_ignore_removed_tariffs():
+    """Сервер 08.12.2026: версия до снятия тарифов (тарифы, default_tariff,
+    наценка — в тарифе «Базовый») против файла без тарифов (наценка —
+    limits.fallback_markup_pct). Наценка та же — нового в файле нет."""
+    from app.config import get_settings
+    from app.engine.schema import load_ruleset_from_yaml
+    from app.engine.versions import file_new_value_paths
+
+    file_config = load_ruleset_from_yaml(get_settings().ruleset_path)
+    markup = file_config.limits.fallback_markup_pct
+    old_version = file_config.model_dump(mode="json")
+    old_version["limits"]["fallback_markup_pct"] = None
+    old_version["default_tariff"] = "standard"
+    old_version["tariffs"] = {"standard": {"down_payment_min_pct": 0.0, "markup_pct": markup}}
+    assert file_new_value_paths(file_config, [old_version]) == []
+
+    other_markup = {**old_version, "tariffs": {"standard": {"down_payment_min_pct": 0.0, "markup_pct": (markup or 0) + 0.1}}}
+    assert file_new_value_paths(file_config, [other_markup]) == ["limits.fallback_markup_pct"]

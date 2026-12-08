@@ -154,8 +154,8 @@ export const RULESET_DOCS: RulesetDocGroup[] = [
       },
       {
         path: "client_rating.guarantor_required_below",
-        text: "Рейтинг клиента ниже этого числа (по шкале 0–1000, как в карточке) — нужен поручитель. Пусто — по рейтингу не требуем.",
-        example: "guarantor_required_below: 200",
+        text: "Рейтинг клиента (сумма баллов скоркарты, как в карточке: «160 из 600») ниже этого числа — нужен поручитель. Пусто — по рейтингу не требуем.",
+        example: "guarantor_required_below: 120",
       },
       {
         path: "client_rating.guarantor_required_for_approval",
