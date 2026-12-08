@@ -307,32 +307,32 @@ export function ApplicationDetailPage() {
     }
   }
 
-  // «Что сделать дальше» (08.12.2026): полоса шагов над «Проверками» —
-  // коротко, по порядку, с переходом к самой проверке.
+  // «Что сделать дальше» (08.12.2026): над «Проверками» — следующее действие
+  // крупно (cta) и все шаги чек-листом (title), с переходом к самой проверке.
   const nextSteps: Step[] = [];
   const edit = canOperateFssp ? { to: `/applications/${app.id}/edit` } : {};
   if (app.status === "awaiting_data") {
-    nextSteps.push({ key: "passport", state: "todo", title: "Паспорт", status: "Не заполнен", ...edit, actionLabel: "Заполнить" });
+    nextSteps.push({ key: "passport", state: "todo", title: "Паспорт", cta: "Заполнить паспортные данные", ...edit, actionLabel: "Заполнить" });
   }
   if (latestDecision?.freeze) {
-    nextSteps.push({ key: "freeze", state: "todo", title: "Совпадение с перечнем", status: "Нужно решение", to: "/compliance", actionLabel: "Разобрать" });
+    nextSteps.push({ key: "freeze", state: "todo", title: "Совпадение с перечнем", cta: "Разобрать совпадение с перечнем", to: "/compliance", actionLabel: "Разобрать" });
   }
   if (guarantorNeeded) {
     nextSteps.push(
       app.has_guarantor
-        ? { key: "guarantor", state: "done", title: "Поручитель", status: "Указан" }
-        : { key: "guarantor", state: "todo", title: "Поручитель", status: "Не указан", ...edit, actionLabel: "Добавить" },
+        ? { key: "guarantor", state: "done", title: "Поручитель" }
+        : { key: "guarantor", state: "todo", title: "Поручитель", cta: "Добавить поручителя", ...edit, actionLabel: "Добавить" },
     );
   }
   for (const s of manualState) {
     const of = s.type === "guarantor" ? " поручителя" : "";
     nextSteps.push(
       {
-        key: `fssp-${s.type}`, state: s.fsspDone ? "done" : "todo", title: `ФССП${of}`, status: s.fsspDone ? "Проверено" : undefined,
+        key: `fssp-${s.type}`, state: s.fsspDone ? "done" : "todo", title: `ФССП${of}`, cta: `Проверить долги${of} в ФССП`,
         target: `chk-row-${subjectKey("fssp", s.type, s.id)}`, actionLabel: "Проверить",
       },
       {
-        key: `fed-${s.type}`, state: s.fedDone ? "done" : "todo", title: `Банкротство${of}`, status: s.fedDone ? "Проверено" : undefined,
+        key: `fed-${s.type}`, state: s.fedDone ? "done" : "todo", title: `Банкротство${of}`, cta: `Проверить банкротство${of}`,
         target: `chk-row-${subjectKey("fedresurs", s.type, s.id)}`, actionLabel: "Проверить",
       },
     );
@@ -343,7 +343,7 @@ export function ApplicationDetailPage() {
         nextSteps.push({
           key: "bki", title: "Кредитная история",
           state: got ? "done" : app.bki_order?.pending ? "wait" : "todo",
-          status: got ? "Получена" : app.bki_order?.pending ? "Ждём ответ бюро" : "Не запрошена",
+          cta: app.bki_order?.pending ? "Запрос кредитной истории отправлен" : "Запросить кредитную историю",
           target: "chk-bki", actionLabel: "Запросить",
         });
       }
