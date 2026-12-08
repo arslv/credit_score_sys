@@ -1,17 +1,16 @@
+import { Fragment } from "react";
 import { Link } from "react-router-dom";
 
-// «Что сделать дальше» (решение владельца 08.12.2026): по заявке — шаги,
-// которые осталось пройти, чтобы проверить человека до конца, по порядку и с
-// кнопкой, которая ведёт к самой проверке. Пройденные — внизу, приглушённо.
-// Шаги считает страница заявки (ApplicationDetail) из того, что уже есть в
-// карточке; здесь — только показ и переход.
+// «Что сделать дальше» (решение владельца 08.12.2026): полоса шагов над
+// «Проверками» — что осталось пройти, чтобы проверить человека до конца, по
+// порядку, с кнопкой, которая ведёт к самой проверке. Коротко, без пояснений
+// (отзыв 08.12.2026: «слишком много текста»). Шаги считает страница заявки.
 
 export type StepState = "todo" | "wait" | "done";
 
 export type Step = {
   key: string;
   title: string;
-  hint?: string;
   state: StepState;
   /** id элемента на странице (строка проверки, плитка БКИ) — прокрутить к нему и подсветить. */
   target?: string;
@@ -25,86 +24,61 @@ function goTo(id: string) {
   if (!el) return;
   el.scrollIntoView({ behavior: "smooth", block: "center" });
   el.classList.remove("is-flash");
-  // Перезапуск анимации подсветки при повторном нажатии.
-  void el.offsetWidth;
+  void el.offsetWidth; // перезапуск подсветки при повторном нажатии
   el.classList.add("is-flash");
   window.setTimeout(() => el.classList.remove("is-flash"), 1800);
 }
 
 export function NextSteps({ steps }: { steps: Step[] }) {
   if (steps.length === 0) return null;
-  const open = steps.filter((s) => s.state !== "done");
-  const done = steps.filter((s) => s.state === "done");
-  const firstTodo = open.find((s) => s.state === "todo")?.key;
-  const pct = Math.round((done.length / steps.length) * 100);
+  const done = steps.filter((s) => s.state === "done").length;
+  const current = steps.find((s) => s.state === "todo")?.key;
+  const allDone = done === steps.length;
 
   return (
-    <section className="chk__group nx chk__area--next" aria-labelledby="nx-title" data-testid="next-steps">
-      <header className="chk__group-head">
+    <section className="nx" aria-labelledby="nx-title" data-testid="next-steps">
+      <header className="nx__head">
         <h3 id="nx-title" className="chk__group-title">
-          Что сделать дальше
+          {allDone ? "Всё проверено" : "Что сделать дальше"}
         </h3>
-        <span className={`chk__group-stat chk__group-stat--${open.length === 0 ? "ok" : "none"}`}>
-          {done.length} из {steps.length}
+        <span className={`chk__group-stat chk__group-stat--${allDone ? "ok" : "none"}`}>
+          {done} из {steps.length}
+        </span>
+        <span className="nx__bar" aria-hidden="true">
+          <span className="nx__bar-fill" style={{ width: `${Math.round((done / steps.length) * 100)}%` }} />
         </span>
       </header>
-      <div className="nx__bar" role="img" aria-label={`Сделано ${done.length} из ${steps.length}`}>
-        <span className="nx__bar-fill" style={{ width: `${pct}%` }} />
-      </div>
-
-      {open.length === 0 ? (
-        <p className="nx__all-done">
-          <span className="nx__mark nx__mark--done" aria-hidden="true">
-            <Check />
-          </span>
-          Всё проверено — по заявке больше ничего не нужно.
-        </p>
-      ) : (
-        <ol className="nx__list">
-          {open.map((step, i) => (
-            <li
-              key={step.key}
-              className={`nx__step nx__step--${step.state}${step.key === firstTodo ? " nx__step--current" : ""}`}
-            >
+      <ol className="nx__list">
+        {steps.map((step, i) => (
+          <Fragment key={step.key}>
+            {i > 0 && (
+              <li className="nx__sep" aria-hidden="true">
+                ›
+              </li>
+            )}
+            <li className={`nx__step nx__step--${step.state}${step.key === current ? " nx__step--current" : ""}`}>
               <span className={`nx__mark nx__mark--${step.state}`} aria-hidden="true">
-                {step.state === "wait" ? <Clock /> : i + 1}
+                {step.state === "done" ? <Check /> : step.state === "wait" ? <Clock /> : i + 1}
               </span>
-              <div className="nx__body">
-                <div className="nx__title">{step.title}</div>
-                {step.hint && <div className="nx__hint">{step.hint}</div>}
-              </div>
-              {step.actionLabel && (step.target || step.to) && (
-                step.to ? (
-                  <Link className={`btn btn-small${step.key === firstTodo ? " btn-primary" : ""} nx__btn`} to={step.to}>
+              <span className="nx__title">{step.title}</span>
+              {step.state !== "done" && step.actionLabel && (step.target || step.to) &&
+                (step.to ? (
+                  <Link className={`btn btn-small${step.key === current ? " btn-primary" : ""}`} to={step.to}>
                     {step.actionLabel}
                   </Link>
                 ) : (
                   <button
                     type="button"
-                    className={`btn btn-small${step.key === firstTodo ? " btn-primary" : ""} nx__btn`}
+                    className={`btn btn-small${step.key === current ? " btn-primary" : ""}`}
                     onClick={() => goTo(step.target!)}
                   >
                     {step.actionLabel}
                   </button>
-                )
-              )}
+                ))}
             </li>
-          ))}
-        </ol>
-      )}
-
-      {open.length > 0 && done.length > 0 && (
-        <ul className="nx__done" aria-label="Сделано">
-          {done.map((step) => (
-            <li key={step.key} className="nx__done-item">
-              <span className="nx__mark nx__mark--done nx__mark--small" aria-hidden="true">
-                <Check />
-              </span>
-              {step.title}
-            </li>
-          ))}
-        </ul>
-      )}
+          </Fragment>
+        ))}
+      </ol>
     </section>
   );
 }

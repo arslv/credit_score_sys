@@ -27,5 +27,6 @@ test("карточка: блок «Рейтинг клиента» с суммо
   await expect(page.getByTestId("guarantor-required")).toContainText("Требуется поручитель");
   await expect(page.getByTestId("guarantor-required")).toContainText("(порог 200)");
   // 08.12.2026: «Что сделать дальше» — поручитель среди шагов.
-  await expect(page.getByTestId("next-steps")).toContainText("Получить поручителя");
+  await expect(page.getByTestId("next-steps")).toContainText("Поручитель");
+  await expect(page.locator("#chk-guarantor")).toContainText("Не указан");
 });

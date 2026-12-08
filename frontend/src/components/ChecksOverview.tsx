@@ -189,6 +189,7 @@ export function ChecksOverview({
   prior = [],
   deal = null,
   nextSteps = null,
+  guarantor = null,
 }: {
   passport: PassportCheck[];
   checks: CheckRow[];
@@ -207,8 +208,10 @@ export function ChecksOverview({
   prior?: PriorCheck[];
   /** Условия сделки — третья колонка рядом с проверками. */
   deal?: ReactNode;
-  /** «Что сделать дальше» — под паспортом и перечнями (08.12.2026). */
+  /** «Что сделать дальше» — полосой над колонками (08.12.2026). */
   nextSteps?: ReactNode;
+  /** Поручитель — своим блоком с его проверками (08.12.2026). null — не нужен и нет. */
+  guarantor?: GuarantorInfo | null;
 }) {
   // МВД (отменённый реестр) не показываем — паспорт ниже по пунктам.
   const current = latest(
@@ -320,7 +323,11 @@ export function ChecksOverview({
   const present = order.filter((t) => count(t) > 0);
   const summaryText = present.map((t) => `${count(t)} ${TONE_TEXT[t](count(t))}`).join(", ");
 
-  const byTitle = new Map(sections.map((section) => [section.title, section]));
+  // Проверки поручителя — в его блоке, а не вперемешку с заявителем (08.12.2026).
+  const isGuarantorRow = (r: Row) => Boolean(r.who);
+  const guarantorRows = sections.flatMap((s) => s.rows.filter(isGuarantorRow)).map((r) => ({ ...r, who: undefined }));
+  const applicantSections = sections.map((s) => ({ ...s, rows: s.rows.filter((r) => !isGuarantorRow(r)) }));
+  const byTitle = new Map(applicantSections.map((section) => [section.title, section]));
   const card = (title: string) => {
     const section = byTitle.get(title);
     return section ? <GroupCard key={title} title={title} rows={section.rows} actions={rowActions} /> : null;
@@ -358,6 +365,7 @@ export function ChecksOverview({
           долги; паспорт, перечни и налоговая — одной карточкой с разделами,
           которые раскрываются на месте; условия сделки. На узком экране —
           сетка из index.css. */}
+      {nextSteps}
       <div className="chk__grid">
         <div className="chk__col">
           <BkiTile result={bki} tone={bkiTone} action={bkiAction} />
@@ -368,10 +376,10 @@ export function ChecksOverview({
             sections={COMBINED.map((title) => byTitle.get(title)).filter((x): x is { title: string; rows: Row[] } => !!x)}
             actions={rowActions}
           />
-          {nextSteps}
+          {guarantor && <GuarantorCard info={guarantor} rows={guarantorRows} actions={rowActions} />}
         </div>
         {deal && <div className="chk__col">{deal}</div>}
-        {sections
+        {applicantSections
           .filter((section) => !PLACED.has(section.title))
           .map((section) => (
             <GroupCard key={section.title} title={section.title} rows={section.rows} actions={rowActions} />
@@ -410,6 +418,59 @@ function GroupCard({ title, rows, actions }: { title: string; rows: Row[]; actio
         <p className="chk__empty">ещё не проверялось</p>
       ) : (
         <RowList rows={rows} rowTones={rowTones} actions={actions} />
+      )}
+    </section>
+  );
+}
+
+export type GuarantorInfo = {
+  /** ФИО; null — поручителя нет. */
+  name: string | null;
+  /** Возраст, телефон — что есть. */
+  meta: string[];
+};
+
+// Поручитель — своим блоком (08.12.2026): кто он и его проверки (перечни,
+// ФССП, банкротство…) с теми же кнопками, что у заявителя. Нужен, а его
+// нет, — блок красным.
+function GuarantorCard({ info, rows, actions }: { info: GuarantorInfo; rows: Row[]; actions: Record<string, ReactNode> }) {
+  const rowTones = rows.map((r) => worst(r.lines.map((l) => l.tone)));
+  const stat = groupStat(rows, rowTones);
+  const missing = info.name == null;
+  return (
+    <section
+      id="chk-guarantor"
+      className={`chk__group chk__group--${missing ? "bad" : stat.tone} chk__guar chk__area--guar`}
+      aria-label="Поручитель"
+    >
+      <header className="chk__group-head">
+        <h3 className="chk__group-title">Поручитель</h3>
+        {missing ? (
+          <span className="chk__group-stat chk__group-stat--bad">нет</span>
+        ) : (
+          rows.length > 0 && <span className={`chk__group-stat chk__group-stat--${stat.tone}`}>{stat.text}</span>
+        )}
+      </header>
+      {missing ? (
+        // Почему нужен — красной строкой в шапке заявки, здесь не повторяем.
+        <p className="chk__guar-missing">Не указан — из CRM не пришёл.</p>
+      ) : (
+        <>
+          <div className="chk__guar-who">
+            <span className="chk__guar-avatar" aria-hidden="true">
+              {info.name!.split(" ").slice(0, 2).map((w) => w[0]).join("")}
+            </span>
+            <div>
+              <div className="chk__guar-name">{info.name}</div>
+              {info.meta.length > 0 && <div className="chk__guar-meta">{info.meta.join(" · ")}</div>}
+            </div>
+          </div>
+          {rows.length === 0 ? (
+            <p className="chk__empty">ещё не проверялся</p>
+          ) : (
+            <RowList rows={rows} rowTones={rowTones} actions={actions} />
+          )}
+        </>
       )}
     </section>
   );

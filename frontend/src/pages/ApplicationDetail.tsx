@@ -6,7 +6,7 @@ import type { components } from "../api/schema";
 import { useAuth } from "../auth/AuthProvider";
 import { AiAnalysis } from "../components/AiAnalysis";
 import { Badge } from "../components/Badge";
-import { ChecksOverview, subjectKey } from "../components/ChecksOverview";
+import { ChecksOverview, subjectKey, type GuarantorInfo } from "../components/ChecksOverview";
 import { ClientRatingPanel } from "../components/ClientRating";
 import { NextSteps, type Step } from "../components/NextSteps";
 import { FedresursPanel } from "../components/FedresursPanel";
@@ -303,68 +303,62 @@ export function ApplicationDetailPage() {
     }
   }
 
-  // «Что сделать дальше» (08.12.2026): шаги, чтобы проверить человека до
-  // конца, — по порядку, с переходом к самой проверке.
+  // «Что сделать дальше» (08.12.2026): полоса шагов над «Проверками» —
+  // коротко, по порядку, с переходом к самой проверке.
   const nextSteps: Step[] = [];
+  const edit = canOperateFssp ? { to: `/applications/${app.id}/edit` } : {};
   if (app.status === "awaiting_data") {
-    nextSteps.push({
-      key: "passport", state: "todo", title: "Внести паспортные данные",
-      hint: "CRM не прислала паспорт — без него проверки не начнутся.",
-      ...(canOperateFssp ? { to: `/applications/${app.id}/edit`, actionLabel: "Заполнить" } : {}),
-    });
+    nextSteps.push({ key: "passport", state: "todo", title: "Паспорт", ...edit, actionLabel: "Заполнить" });
   }
   if (latestDecision?.freeze) {
-    nextSteps.push({
-      key: "freeze", state: "todo", title: "Разобрать совпадение с перечнем",
-      hint: "Похож на человека из перечня Росфинмониторинга — проверьте, он ли это.",
-      to: "/compliance", actionLabel: "Открыть",
-    });
+    nextSteps.push({ key: "freeze", state: "todo", title: "Совпадение с перечнем", to: "/compliance", actionLabel: "Разобрать" });
   }
   if (guarantorNeeded) {
-    const reasons = app.client_rating!.guarantor_reasons.map((r) => r.reason[0]!.toLowerCase() + r.reason.slice(1));
     nextSteps.push(
       app.has_guarantor
-        ? { key: "guarantor", state: "done", title: "Поручитель есть" }
-        : {
-            key: "guarantor", state: "wait", title: "Получить поручителя",
-            hint: `Требуется: ${reasons.join("; ")}. Пока его нет, автоодобрение недоступно.`,
-            ...(canOperateFssp ? { to: `/applications/${app.id}/edit`, actionLabel: "Добавить" } : {}),
-          },
+        ? { key: "guarantor", state: "done", title: "Поручитель" }
+        : { key: "guarantor", state: "wait", title: "Поручитель", ...edit, actionLabel: "Добавить" },
     );
   }
   for (const s of manualState) {
-    const who = s.type === "guarantor" ? `поручитель${guarantorName ? ` · ${guarantorName}` : ""}` : "заявитель";
+    const of = s.type === "guarantor" ? " поручителя" : "";
     nextSteps.push(
-      s.fsspDone
-        ? { key: `fssp-${s.type}`, state: "done", title: `ФССП — ${who}` }
-        : {
-            key: `fssp-${s.type}`, state: "todo", title: `Проверить ФССП — ${who}`,
-            hint: "Долги у приставов. Без проверки одобрить нельзя.",
-            target: `chk-row-${subjectKey("fssp", s.type, s.id)}`, actionLabel: "Проверить",
-          },
-      s.fedDone
-        ? { key: `fed-${s.type}`, state: "done", title: `Банкротство — ${who}` }
-        : {
-            key: `fed-${s.type}`, state: "todo", title: `Проверить банкротство — ${who}`,
-            hint: "Найти на Федресурсе и отметить результат.",
-            target: `chk-row-${subjectKey("fedresurs", s.type, s.id)}`, actionLabel: "Проверить",
-          },
+      {
+        key: `fssp-${s.type}`, state: s.fsspDone ? "done" : "todo", title: `ФССП${of}`,
+        target: `chk-row-${subjectKey("fssp", s.type, s.id)}`, actionLabel: "Проверить",
+      },
+      {
+        key: `fed-${s.type}`, state: s.fedDone ? "done" : "todo", title: `Банкротство${of}`,
+        target: `chk-row-${subjectKey("fedresurs", s.type, s.id)}`, actionLabel: "Проверить",
+      },
     );
     if (s.type === "applicant") {
       // Кредитная история — заявителя, после его долгов (запрос платный).
-      if (app.bki_result && ["ok", "no_data"].includes(app.bki_result.status)) {
-        nextSteps.push({ key: "bki", state: "done", title: "Кредитная история получена" });
-      } else if (app.bki_order?.pending) {
-        nextSteps.push({ key: "bki", state: "wait", title: "Кредитная история", hint: "Отчёт заказан — ждём ответ бюро." });
-      } else if (bkiWaiting || bkiRetry || bkiReportOnly) {
+      const got = Boolean(app.bki_result && ["ok", "no_data"].includes(app.bki_result.status));
+      if (got || app.bki_order?.pending || bkiWaiting || bkiRetry || bkiReportOnly) {
         nextSteps.push({
-          key: "bki", state: "todo", title: app.bki_result ? "Запросить кредитную историю заново" : "Запросить кредитную историю",
-          hint: app.bki_result ? "Прошлый запрос не дал отчёта." : "Обычный или подробный отчёт — запрос платный.",
+          key: "bki", title: "Кредитная история",
+          state: got ? "done" : app.bki_order?.pending ? "wait" : "todo",
           target: "chk-bki", actionLabel: "Запросить",
         });
       }
     }
   }
+
+  // Поручитель — своим блоком в «Проверках» (08.12.2026).
+  const guarantorBirth = app.guarantor_profile?.birth_date as string | undefined;
+  const guarantorInfo: GuarantorInfo | null =
+    app.has_guarantor && app.guarantor_profile
+      ? {
+          name: guarantorName || "Поручитель",
+          meta: [
+            guarantorBirth ? `${ageYears(guarantorBirth, new Date())} лет` : null,
+            (app.guarantor_profile.phone as string | undefined) ?? null,
+          ].filter((x): x is string => Boolean(x)),
+        }
+      : guarantorNeeded
+        ? { name: null, meta: [] }
+        : null;
 
   const lastOverride = app.manual_overrides.length > 0 ? app.manual_overrides[app.manual_overrides.length - 1]! : null;
   // Оператор CRM уже решил по последнему решению системы (одобрил / отказал)
@@ -630,6 +624,7 @@ export function ApplicationDetailPage() {
         prior={priorChecks}
         deal={dealCard}
         nextSteps={<NextSteps steps={nextSteps} />}
+        guarantor={guarantorInfo}
       />
 
       {/* Место под ответ ИИ по заявке — модуль в разработке (решение владельца 16.11.2026). */}
