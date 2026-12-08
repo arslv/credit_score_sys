@@ -466,3 +466,59 @@ def test_score_band_by_rule_thresholds(score, band):
     assert score_band(Decimal(score), thresholds) == band
     off = ScoreThresholdsConfig(enabled=False, auto_approve_above=700, auto_reject_below=450)
     assert score_band(Decimal(score), off) is None
+
+
+async def test_crm_update_after_decision_recalculates_on_same_report(
+    manual_mode, queued, admin_client, partner_admin, partner_client, storage, session_factory, active_ruleset,
+):
+    """Решение владельца 08.12.2026: CRM прислала изменённую анкету по уже
+    одобренной заявке — решение пересчитывается. Отчёт КИ по заявке уже
+    заказывали и он в кэше — по нему же, без нового платного запроса и без
+    кнопки сотрудника."""
+    from app.engine.state_machine import reopen_on_crm_update
+    from app.integrations.adapter import content_hash
+    from app.models import ExternalSnapshot
+
+    external_id, application_id = await _ready_application(partner_admin, partner_client, storage, session_factory)
+    provider = FakeBkiProvider(reports=_bki_reports_for_applicant(good_history_report()))
+    await run_stage_b(session_factory, application_id, partner_client=partner_client, bki_provider=provider)
+    response = await _order(admin_client, session_factory, application_id, "basic", email="bki-crm-update@example.com")
+    assert response.status_code == 202, response.text
+    assert await finalize_stage_b(
+        session_factory, application_id, partner_client=partner_client, bki_provider=provider,
+    ) == "approved"
+    assert len(provider.requested_codes) == 1
+
+    # Новая анкета от CRM (поменяли условия сделки) — заявка снова на проверке.
+    async with session_factory() as session:
+        application = await session.get(Application, application_id)
+        last = (
+            await session.execute(
+                select(ExternalSnapshot)
+                .where(ExternalSnapshot.application_id == application_id, ExternalSnapshot.stage == "B")
+                .order_by(ExternalSnapshot.received_at.desc())
+            )
+        ).scalars().first()
+        payload = {**last.payload_raw, "edited": "crm"}
+        session.add(ExternalSnapshot(
+            application_id=application_id, stage="B", payload_raw=payload, content_hash=content_hash(payload),
+        ))
+        assert reopen_on_crm_update(session, application) is True
+        await session.commit()
+
+    status = await run_stage_b(session_factory, application_id, partner_client=partner_client, bki_provider=provider)
+
+    assert status == "approved"
+    assert len(provider.requested_codes) == 1  # бюро второй раз не вызывали
+    sent = await _all_decisions(partner_admin, external_id)
+    assert [d["status"] for d in sent] == ["approved", "approved"]
+    async with session_factory() as session:
+        reopened = (
+            await session.execute(
+                select(StatusHistory).where(
+                    StatusHistory.application_id == application_id,
+                    StatusHistory.from_status == "approved", StatusHistory.to_status == "to_operator",
+                )
+            )
+        ).scalar_one()
+        assert reopened.actor_type == "system"

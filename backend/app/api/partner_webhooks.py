@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.db import get_session
+from app.engine.state_machine import reopen_on_crm_update
 from app.integrations.adapter import content_hash as compute_content_hash
 from app.integrations.status_mapping import get_crm_decision
 from app.models import (
@@ -130,6 +131,19 @@ class ScoringGuarantorIn(BaseModel):
     registrationAddress: str | None = None
 
 
+class ScoringSpouseIn(BaseModel):
+    """Расширение (08.12.2026): супруг(а) клиента из CRM (customer_spouse) —
+    ФИО, телефон, дата рождения; для проверок супруга."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    lastName: str | None = None
+    firstName: str | None = None
+    fatherName: str | None = None
+    phone: str | None = None
+    birthDate: str | None = None
+
+
 class ApplicantPassportIn(BaseModel):
     """Расширение: паспортные данные заявителя — нужны только когда
     распознавание фото выключено в админке (заявка ждёт в awaiting_data)."""
@@ -206,6 +220,7 @@ class ScoringIn(BaseModel):
     employment: EmploymentIn | None = None
     contacts: list[ContactIn] = Field(default_factory=list)
     applicant: ApplicantPassportIn | None = None
+    spouse: ScoringSpouseIn | None = None
 
 
 # T21: фото — только JPEG или PNG. Проверяем и заголовок ответа (для url), и
@@ -456,6 +471,15 @@ def _guarantor_payload(g: ScoringGuarantorIn) -> dict[str, Any]:
     return {k: v for k, v in payload.items() if v is not None}
 
 
+def _spouse_payload(sp: ScoringSpouseIn) -> dict[str, Any] | None:
+    payload = {
+        "last_name": sp.lastName, "first_name": sp.firstName, "middle_name": sp.fatherName,
+        "phone": sp.phone, "birth_date": sp.birthDate,
+    }
+    payload = {k: v.strip() for k, v in payload.items() if v is not None and v.strip()}
+    return payload or None
+
+
 def _application_from_scoring(external_id: str, payload: "ScoringIn") -> Application:
     """Заявка из /scoring, когда /new-order не приходил: ФИО — из applicant,
     телефона в /scoring нет. Паспортные данные проверяются ниже, как у
@@ -593,6 +617,7 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
         ),
         "guarantor": _guarantor_payload(payload.guarantors[0]) if payload.guarantors else None,
         "contacts": [c.model_dump(exclude_none=True) for c in payload.contacts],
+        "spouse": _spouse_payload(payload.spouse) if payload.spouse else None,
     }
     # Правило 3 CLAUDE.md: сырое тело — рядом с разобранным.
     payload_raw = {"stage_b": stage_b_payload, "crm_raw": raw_body}
@@ -605,6 +630,11 @@ async def receive_scoring(payload: ScoringIn, request: Request, session: AsyncSe
     if crm_passport is not None:
         values, fields = crm_passport
         session.add(crm_form_ocr_result(application.id, raw={"applicant": values}, fields=fields))
+    # Изменённая анкета по уже решённой заявке (CRM шлёт её заново после
+    # правок в lk dialog) — решение пересчитываем (решение владельца 08.12.2026).
+    reopened = reopen_on_crm_update(session, application)
+    if reopened:
+        logger.info("partner_scoring_reopened", external_id=external_id, application_id=str(application.id))
     session.add(
         PartnerInboundEvent(event_id=event_id, endpoint="scoring", external_id=external_id, application_id=application.id)
     )

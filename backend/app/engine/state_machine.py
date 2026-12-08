@@ -114,3 +114,26 @@ def reopen_for_bki(session: AsyncSession, application: Application, *, employee_
             actor_type="employee", employee_id=employee_id,
         )
     )
+
+
+# Решение владельца 08.12.2026: CRM прислала изменённую анкету (/scoring) по
+# заявке, которую мы уже решили, — решение пересчитываем. CRM шлёт /scoring
+# только пока заказ у неё «на рассмотрении», т.е. её оператор итог ещё не
+# поставил (правило 12 не нарушается). rejected_a не открываем: отказ по
+# паспорту/перечням, его снимает правка анкеты у нас.
+REOPEN_ON_CRM_UPDATE_FROM = frozenset({"approved", "rejected_b"})
+
+
+def reopen_on_crm_update(session: AsyncSession, application: Application) -> bool:
+    """approved / rejected_b → to_operator (дальше — обычный прогон по новой
+    анкете). Прочие статусы — без перехода, False. Не коммитит."""
+    from_status = application.status
+    if from_status not in REOPEN_ON_CRM_UPDATE_FROM:
+        return False
+    application.status = "to_operator"
+    session.add(
+        StatusHistory(
+            application_id=application.id, from_status=from_status, to_status="to_operator", actor_type="system",
+        )
+    )
+    return True

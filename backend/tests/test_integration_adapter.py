@@ -357,3 +357,60 @@ async def test_crm_rejecting_decision_with_4xx_is_logged_and_queued_not_lost(
             await session.execute(select(PartnerOutboxEvent).where(PartnerOutboxEvent.application_id == application_id))
         ).scalar_one()
         assert outbox.status == "pending" and outbox.payload["status"] == "rejected"
+
+
+async def test_scoring_update_reopens_decided_application(partner_webhook_client, session_factory):
+    """Решение владельца 08.12.2026: CRM прислала изменённую анкету по уже
+    решённой заявке (approved / rejected_b) — заявка снова на проверке и
+    пересчитывается. Та же анкета повторно — ничего не делаем. Супруг(а) из
+    CRM — в анкету."""
+    from app.models import ExternalSnapshot, StatusHistory
+
+    external_id = new_order_id()
+    with patch("app.tasks.stage_a.process_crm_data_task.delay"), \
+            patch("app.tasks.stage_b.process_single_application_task.delay") as stage_b_delay:
+        first = await partner_webhook_client.post(SCORING_PATH, json=scoring_body(external_id), headers=crm_headers())
+        assert first.status_code == 200, first.text
+        async with session_factory() as session:
+            application = (
+                await session.execute(select(Application).where(Application.external_id == external_id))
+            ).scalar_one()
+            application.status = "approved"  # как будто уже решили
+            await session.commit()
+            application_id = application.id
+        stage_b_delay.reset_mock()
+
+        same = await partner_webhook_client.post(SCORING_PATH, json=scoring_body(external_id), headers=crm_headers())
+        assert same.status_code == 200, same.text
+        async with session_factory() as session:
+            assert (await session.get(Application, application_id)).status == "approved"
+
+        spouse = {"lastName": " Иванова ", "firstName": "Мария", "phone": "+79990000000", "birthDate": "1990-05-01"}
+        changed = await partner_webhook_client.post(
+            SCORING_PATH, json=scoring_body(external_id, term=10, spouse=spouse), headers=crm_headers(),
+        )
+        assert changed.status_code == 200, changed.text
+
+    async with session_factory() as session:
+        application = await session.get(Application, application_id)
+        assert application.status == "to_operator"
+        assert application.term_months == 10
+        history = (
+            await session.execute(
+                select(StatusHistory).where(
+                    StatusHistory.application_id == application_id, StatusHistory.from_status == "approved",
+                )
+            )
+        ).scalar_one()
+        assert history.to_status == "to_operator" and history.actor_type == "system"
+        snapshot = (
+            await session.execute(
+                select(ExternalSnapshot)
+                .where(ExternalSnapshot.application_id == application_id, ExternalSnapshot.stage == "B")
+                .order_by(ExternalSnapshot.received_at.desc())
+            )
+        ).scalars().first()
+    assert snapshot.payload_raw["stage_b"]["spouse"] == {
+        "last_name": "Иванова", "first_name": "Мария", "phone": "+79990000000", "birth_date": "1990-05-01",
+    }
+    stage_b_delay.assert_called_once_with(str(application_id))

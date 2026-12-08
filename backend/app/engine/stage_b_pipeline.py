@@ -497,6 +497,16 @@ async def finalize_stage_b(
         if (bki_request_mode or settings.bki_request_mode) != "auto":
             order = await _pending_bki_order(session, application_id)
             if order is None:
+                # Пересчёт по новой анкете от CRM (08.12.2026): отчёт по этой
+                # заявке уже заказывали, и он ещё в кэше — повторно не платим и
+                # не ждём кнопки, решаем по нему (тот же вид отчёта).
+                reuse = await _reusable_bki_order(session, application)
+                if reuse is not None:
+                    report_type = reuse.report_type
+                    if application.status == "awaiting_bki":
+                        transition(session, application, "stage_b", actor_type="system")
+                    order = reuse
+            if order is None:
                 if application.status == "stage_b":
                     transition(session, application, "awaiting_bki", actor_type="system")
                     await session.commit()
@@ -655,6 +665,31 @@ async def _record_bureau_checks(
                 status=check.status, parsed=check.parsed, report_type=report_type,
             ))
         await session.commit()
+
+
+async def _reusable_bki_order(session, application: Application) -> BkiRequestOrder | None:
+    """Прошлый заказ отчёта по этой заявке, если сам отчёт ещё в кэше
+    (bki.cache_days): пересчёт решения по новой анкете от CRM идёт по нему, без
+    нового платного запроса и без кнопки. Нет заказа или отчёт устарел — None
+    (тогда, как и раньше, ждём кнопку сотрудника)."""
+    if application.client_id is None:
+        return None
+    previous = (
+        await session.execute(
+            select(BkiRequestOrder)
+            .where(BkiRequestOrder.application_id == application.id)
+            .order_by(BkiRequestOrder.created_at.desc())
+            .limit(1)
+        )
+    ).scalars().first()
+    if previous is None:
+        return None
+    config = load_config(await get_active_ruleset_version(session))
+    cached = await get_cached_report_row(
+        session, application.client_id, config.bki.cache_days,
+        accepted_types=_cached_types_for(config, previous.report_type),
+    )
+    return previous if cached is not None else None
 
 
 async def _pending_bki_order(session, application_id: UUID) -> BkiRequestOrder | None:
