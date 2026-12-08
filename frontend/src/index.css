@@ -8739,15 +8739,24 @@ mark {
   background: linear-gradient(100deg, color-mix(in srgb, var(--nx-tone) 16%, transparent), transparent 70%);
 }
 
+/* Номер следующего шага (часы — ждём, галочка — всё готово) в круге цвета
+   состояния, с мягким кольцом вокруг. */
 .nx__icon {
   display: grid;
   flex: none;
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  color: var(--nx-tone);
-  background: color-mix(in srgb, var(--nx-tone) 18%, transparent);
+  margin: 4px;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1;
+  color: var(--color-on-accent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--nx-tone) 80%, white), var(--nx-tone));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--nx-tone) 22%, transparent),
+    0 4px 14px color-mix(in srgb, var(--nx-tone) 35%, transparent);
 }
 
 .nx__text {

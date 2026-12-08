@@ -60,7 +60,7 @@ export function NextSteps({ steps }: { steps: Step[] }) {
     <section className={`nx nx--${allDone ? "done" : next.state}`} aria-labelledby="nx-title" data-testid="next-steps">
       <div className="nx__hero">
         <span className="nx__icon" aria-hidden="true">
-          {allDone ? <Check size={18} /> : next.state === "wait" ? <Clock size={18} /> : <Arrow />}
+          {allDone ? <Check size={20} /> : next.state === "wait" ? <Clock size={20} /> : steps.indexOf(next) + 1}
         </span>
         <div className="nx__text">
           <span className="nx__eyebrow">
