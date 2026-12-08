@@ -8714,27 +8714,41 @@ mark {
    «Проверок» — коротко, по порядку; текущий шаг — акцентом, ожидание (CRM,
    бюро) — часами, сделанное — галочкой. */
 .nx {
-  margin: 0 0 var(--space-3);
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
-  border-radius: 12px;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 60%),
-    color-mix(in srgb, var(--color-subtle) 55%, transparent);
+  --nx-ok: var(--status-ok);
+  --nx-wait: var(--status-gray);
+  margin: 0 0 var(--space-4);
+  padding: 16px 18px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-subtle) 55%, transparent);
 }
 
 .nx__head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.nx__heading {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.nx__count {
+  margin-left: auto;
+  font-size: var(--font-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 .nx__bar {
-  flex: 1;
-  max-width: 220px;
-  height: 4px;
-  margin-left: auto;
+  width: 140px;
+  height: 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-text) 10%, transparent);
   overflow: hidden;
@@ -8744,87 +8758,153 @@ mark {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--chk-ok);
+  background: var(--nx-ok);
   transition: width 0.4s ease;
 }
 
+/* Шаги — колонками равной ширины; кружок и линия к следующему шагу. */
 .nx__list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .nx__step {
-  display: inline-flex;
+  min-width: 0;
+}
+
+.nx__rail {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 4px 6px 4px 6px;
-  border: 1px solid color-mix(in srgb, var(--color-text) 10%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
-}
-
-.nx__step--current {
-  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-}
-
-.nx__step--done {
-  border-color: transparent;
-  background: none;
-}
-
-.nx__sep {
-  color: var(--color-text-muted);
-  opacity: 0.6;
-  font-size: 15px;
-  line-height: 1;
+  margin-bottom: 10px;
 }
 
 .nx__mark {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-text) 9%, transparent);
+  background: var(--color-surface, transparent);
+  border: 2px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  transition: box-shadow 0.2s ease;
+}
+
+.nx__line {
+  flex: 1;
+  height: 2px;
+  margin: 0 10px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+
+.nx__line--done {
+  background: var(--nx-ok);
+}
+
+.nx__step--done .nx__mark {
+  color: var(--color-on-accent);
+  border-color: var(--nx-ok);
+  background: var(--nx-ok);
+}
+
+.nx__step--wait .nx__mark {
+  color: var(--nx-wait);
+  border-color: color-mix(in srgb, var(--nx-wait) 70%, transparent);
+  background: color-mix(in srgb, var(--nx-wait) 12%, transparent);
 }
 
 .nx__step--current .nx__mark {
   color: var(--color-on-accent);
+  border-color: var(--color-accent);
   background: var(--color-accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
-.nx__mark--wait {
-  color: var(--chk-warn);
-  background: color-mix(in srgb, var(--chk-warn) 16%, transparent);
-}
-
-.nx__mark--done {
-  color: var(--chk-ok);
-  background: color-mix(in srgb, var(--chk-ok) 16%, transparent);
+.nx__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-right: 14px;
 }
 
 .nx__title {
   font-size: var(--font-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  padding-right: 2px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.nx__status {
+  font-size: var(--font-xs, 12px);
+  line-height: 1.3;
+  color: var(--color-text-muted);
 }
 
 .nx__step--done .nx__title {
-  font-weight: 500;
   color: var(--color-text-muted);
+  font-weight: 550;
+}
+
+.nx__step--done .nx__status {
+  color: var(--nx-ok);
+}
+
+.nx__step--wait .nx__status {
+  color: var(--nx-wait);
+}
+
+.nx__step--current .nx__status {
+  color: var(--color-accent);
+}
+
+.nx__action {
+  margin-top: 8px;
+}
+
+/* Всё пройдено — рамка зелёным. */
+.nx--done {
+  border-color: color-mix(in srgb, var(--nx-ok) 40%, var(--color-border));
+}
+
+/* Узко — шаги столбиком: кружок слева, линия вниз к следующему. */
+@media (max-width: 760px) {
+  .nx__list {
+    grid-template-columns: 1fr !important;
+    gap: 0;
+  }
+
+  .nx__step {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    column-gap: 12px;
+  }
+
+  .nx__rail {
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+
+  .nx__line {
+    width: 2px;
+    height: auto;
+    min-height: 14px;
+    margin: 6px 0;
+  }
+
+  .nx__body {
+    padding: 4px 0 14px;
+  }
+
+  .nx__bar {
+    display: none;
+  }
 }
 
 /* Переход из шагов к проверке — короткая подсветка строки / плитки. */

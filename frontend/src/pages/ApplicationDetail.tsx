@@ -312,27 +312,27 @@ export function ApplicationDetailPage() {
   const nextSteps: Step[] = [];
   const edit = canOperateFssp ? { to: `/applications/${app.id}/edit` } : {};
   if (app.status === "awaiting_data") {
-    nextSteps.push({ key: "passport", state: "todo", title: "Паспорт", ...edit, actionLabel: "Заполнить" });
+    nextSteps.push({ key: "passport", state: "todo", title: "Паспорт", status: "Не заполнен", ...edit, actionLabel: "Заполнить" });
   }
   if (latestDecision?.freeze) {
-    nextSteps.push({ key: "freeze", state: "todo", title: "Совпадение с перечнем", to: "/compliance", actionLabel: "Разобрать" });
+    nextSteps.push({ key: "freeze", state: "todo", title: "Совпадение с перечнем", status: "Нужно решение", to: "/compliance", actionLabel: "Разобрать" });
   }
   if (guarantorNeeded) {
     nextSteps.push(
       app.has_guarantor
-        ? { key: "guarantor", state: "done", title: "Поручитель" }
-        : { key: "guarantor", state: "wait", title: "Поручитель", ...edit, actionLabel: "Добавить" },
+        ? { key: "guarantor", state: "done", title: "Поручитель", status: "Указан" }
+        : { key: "guarantor", state: "todo", title: "Поручитель", status: "Не указан", ...edit, actionLabel: "Добавить" },
     );
   }
   for (const s of manualState) {
     const of = s.type === "guarantor" ? " поручителя" : "";
     nextSteps.push(
       {
-        key: `fssp-${s.type}`, state: s.fsspDone ? "done" : "todo", title: `ФССП${of}`,
+        key: `fssp-${s.type}`, state: s.fsspDone ? "done" : "todo", title: `ФССП${of}`, status: s.fsspDone ? "Проверено" : undefined,
         target: `chk-row-${subjectKey("fssp", s.type, s.id)}`, actionLabel: "Проверить",
       },
       {
-        key: `fed-${s.type}`, state: s.fedDone ? "done" : "todo", title: `Банкротство${of}`,
+        key: `fed-${s.type}`, state: s.fedDone ? "done" : "todo", title: `Банкротство${of}`, status: s.fedDone ? "Проверено" : undefined,
         target: `chk-row-${subjectKey("fedresurs", s.type, s.id)}`, actionLabel: "Проверить",
       },
     );
@@ -343,6 +343,7 @@ export function ApplicationDetailPage() {
         nextSteps.push({
           key: "bki", title: "Кредитная история",
           state: got ? "done" : app.bki_order?.pending ? "wait" : "todo",
+          status: got ? "Получена" : app.bki_order?.pending ? "Ждём ответ бюро" : "Не запрошена",
           target: "chk-bki", actionLabel: "Запросить",
         });
       }
