@@ -133,6 +133,23 @@ async def test_every_role_sees_full_client_name(admin_client, session_factory, r
 
 
 @pytest.mark.parametrize("role", ALL_ROLES)
+async def test_every_role_gets_client_id_for_profile_link(admin_client, session_factory, role):
+    """Кнопка «Анкета» в карточке и в списке ведёт в «Портфель» →
+    /clients/{client_id} (решение владельца 09.12.2026)."""
+    application_id, client_id, _doc_id = await _seed_application_with_pii(session_factory)
+    await _client_for_role(admin_client, session_factory, role)
+
+    detail_response = await admin_client.get(f"/api/applications/{application_id}")
+    detail_response.raise_for_status()
+    assert detail_response.json()["client_id"] == str(client_id)
+
+    list_response = await admin_client.get("/api/applications", params={"view": "all"})
+    list_response.raise_for_status()
+    items = {item["id"]: item for item in list_response.json()["items"]}
+    assert items[str(application_id)]["client_id"] == str(client_id)
+
+
+@pytest.mark.parametrize("role", ALL_ROLES)
 async def test_viewing_application_with_pii_writes_audit_log(admin_client, session_factory, role):
     application_id, _client_id, _doc_id = await _seed_application_with_pii(session_factory)
     await _client_for_role(admin_client, session_factory, role)

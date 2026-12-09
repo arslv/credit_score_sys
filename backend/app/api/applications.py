@@ -145,6 +145,9 @@ class ApplicationListItem(BaseModel):
     source: str
     submitted_at: datetime
     client_name: str | None
+    # Клиент в «Портфеле» (/clients/{id}) — кнопка «Анкета» ведёт туда
+    # (решение владельца 09.12.2026); None — человек ещё не определён.
+    client_id: UUID | None = None
     goods_price: Decimal
     goods_name: str
     requested_amount: Decimal
@@ -699,6 +702,7 @@ async def list_applications(
             id=application.id, number=application.number, external_id=application.external_id,
             source=application.source,
             submitted_at=application.submitted_at, client_name=client_name,
+            client_id=application.client_id,
             goods_price=application.goods_price, goods_name=application.goods_name,
             requested_amount=application.requested_amount, term_months=application.term_months,
             status=application.status,
@@ -1062,6 +1066,8 @@ class ApplicationDetail(BaseModel):
     source: str  # live — из CRM; manual — заведена вручную (решения в CRM не уходят)
     status: str
     client_name: str | None
+    # Клиент в «Портфеле» — туда ведёт кнопка «Анкета»; None — ещё не определён.
+    client_id: UUID | None = None
     goods_name: str
     goods_price: Decimal
     down_payment: Decimal
@@ -1520,7 +1526,8 @@ async def get_application(
     return ApplicationDetail(
         id=application.id, number=application.number, external_id=application.external_id,
         source=application.source,
-        status=application.status, client_name=client_name, goods_name=application.goods_name,
+        status=application.status, client_name=client_name, client_id=application.client_id,
+        goods_name=application.goods_name,
         goods_price=application.goods_price, down_payment=application.down_payment,
         term_months=application.term_months,
         requested_amount=application.requested_amount, submitted_at=application.submitted_at,

@@ -3229,6 +3229,18 @@
             ],
             "title": "Client Name"
           },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
           "goods_name": {
             "type": "string",
             "title": "Goods Name"
@@ -3499,6 +3511,18 @@
               }
             ],
             "title": "Client Name"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
           },
           "goods_price": {
             "type": "string",

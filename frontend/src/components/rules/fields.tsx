@@ -19,7 +19,7 @@ import {
 /** Регистрирует поле с ошибкой ввода: пока такие есть — публиковать нельзя. */
 export const InvalidContext = createContext<(id: string, invalid: boolean) => void>(() => {});
 
-function useReportInvalid(invalid: boolean) {
+export function useReportInvalid(invalid: boolean) {
   const id = useId();
   const report = useContext(InvalidContext);
   useEffect(() => {

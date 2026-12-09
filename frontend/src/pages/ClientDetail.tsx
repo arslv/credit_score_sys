@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { BackLink, ErrorState, LoadingState } from "../components/ui";
 import { applicationStatusLabel, applicationTone, checkResultLabel, sourceMeta } from "../lib/labels";
@@ -13,6 +13,7 @@ import { formatAmount, formatDate, formatDateTime, formatPersonName } from "../l
 export function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const query = useQuery({
     queryKey: ["client", id],
@@ -57,7 +58,13 @@ export function ClientDetailPage() {
 
   return (
     <section>
-      <BackLink to="/clients" label="Клиенты" />
+      {/* Пришли из заявки («Анкета») или из списка — «Назад» туда же;
+          открыли по прямой ссылке — к списку клиентов. */}
+      {location.key === "default" ? (
+        <BackLink to="/clients" label="Клиенты" />
+      ) : (
+        <BackLink onClick={() => navigate(-1)} />
+      )}
 
       <header className="cl-head">
         <h1>{formatPersonName(client.name)}</h1>

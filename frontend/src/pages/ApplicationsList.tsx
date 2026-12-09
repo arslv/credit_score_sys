@@ -322,6 +322,7 @@ export function ApplicationsListPage() {
                 <td className="cell-menu">
                   <RowMenu
                     id={item.id}
+                    clientId={item.client_id ?? null}
                     number={item.number}
                     canEdit={CREATE_ROLES.includes(employee?.role ?? "")}
                     canDelete={employee?.role === "admin"}
@@ -399,11 +400,14 @@ function LeaveTimer({ since, until, now }: { since: string; until: string; now: 
 // его обрезает. У нижнего края экрана открывается вверх.
 function RowMenu({
   id,
+  clientId,
   number,
   canEdit,
   canDelete,
 }: {
   id: string;
+  /** Клиент в «Портфеле» — туда ведёт «Анкета»; null — ещё не определён. */
+  clientId: string | null;
   number: number;
   canEdit: boolean;
   canDelete: boolean;
@@ -463,7 +467,11 @@ function RowMenu({
           <button type="button" role="menuitem" onClick={() => navigate(`/applications/${id}`)}>
             Открыть заявку
           </button>
-          <button type="button" role="menuitem" onClick={() => navigate(`/applications/${id}#anketa`)}>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => navigate(clientId ? `/clients/${clientId}` : `/applications/${id}#anketa`)}
+          >
             Анкета
           </button>
           {canEdit && (

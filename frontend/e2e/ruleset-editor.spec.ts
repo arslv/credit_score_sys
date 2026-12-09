@@ -48,6 +48,21 @@ test("кнопочный режим: слово в группу прописки
   await page.getByRole("button", { name: "Убрать «тестовый район»" }).click();
   await expect(yamlBox).not.toHaveValue(/тестовый район/);
 
+  // Проверка адреса: видно, какая группа сработает.
+  await page.getByLabel("Проверка: адрес прописки").fill("г. Кизляр, ул. Ленина");
+  await expect(page.getByRole("status").filter({ hasText: "Сработает" })).toContainText("города и районы второй группы");
+  await page.getByLabel("Проверка: адрес прописки").fill("с. Неизвестное");
+  await expect(page.getByRole("status").filter({ hasText: "Ни одна группа" })).toBeVisible();
+
+  // Новая группа без мест — ошибка, пока не добавят место; потом удаляем.
+  await page.getByRole("button", { name: "+ Добавить группу" }).click();
+  await expect(page.getByLabel("Название группы")).toHaveValue("Новая группа");
+  await expect(page.getByText("пусто — добавьте место")).toBeVisible();
+  await page.getByRole("button", { name: "Удалить группу" }).click();
+  await page.getByRole("button", { name: "Удалить", exact: true }).click();
+  await expect(page.getByText("пусто — добавьте место")).toHaveCount(0);
+
+  await page.getByRole("button", { name: /районы без баллов/ }).click();
   // Переключатель срабатывает только от нажатия на сам ползунок.
   const guarantor = page.getByRole("switch", { name: "районы без баллов: нужен поручитель" });
   await expect(guarantor).not.toBeChecked();

@@ -1104,6 +1104,8 @@ export interface components {
             status: string;
             /** Client Name */
             client_name: string | null;
+            /** Client Id */
+            client_id?: string | null;
             /** Goods Name */
             goods_name: string;
             /** Goods Price */
@@ -1194,6 +1196,8 @@ export interface components {
             submitted_at: string;
             /** Client Name */
             client_name: string | null;
+            /** Client Id */
+            client_id?: string | null;
             /** Goods Price */
             goods_price: string;
             /** Goods Name */

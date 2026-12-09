@@ -96,6 +96,11 @@ const RANGE_BOUNDS: Record<string, string> = {
   upper: "верхнюю — осторожнее",
 };
 
+function moveItem(list: Config[], index: number, delta: -1 | 1) {
+  const [item] = list.splice(index, 1);
+  list.splice(index + delta, 0, item);
+}
+
 function formatPoints(points: unknown): string {
   const n = Number(points);
   if (!Number.isFinite(n)) return "—";
@@ -825,8 +830,26 @@ function RatingSection({ config, edit }: SectionProps) {
       >
         <ListDetail
           label="Категории работы"
+          kind="Категория"
+          kindAccusative="категорию"
           wordForms={["слово", "слова", "слов"]}
           searchPlaceholder="Найти слово, например: учител"
+          addLabel="Добавить категорию"
+          prefixMatch
+          testLabel="Проверка: место работы или должность"
+          testPlaceholder="Место работы или должность, как в анкете"
+          noMatch="Ни одна категория не подошла: 0 баллов, в карточке будет «нет в списке категорий»."
+          onAdd={() =>
+            set((x) => {
+              const list = (x.work_categories ??= []);
+              const ids = new Set(list.map((c: Config) => c.id));
+              let n = list.length + 1;
+              while (ids.has(`custom_${n}`)) n += 1;
+              list.push({ id: `custom_${n}`, label: "Новая категория", points: 0, keywords: [] });
+            })
+          }
+          onRemove={(i) => set((x) => void x.work_categories.splice(i, 1))}
+          onMove={(i, d) => set((x) => moveItem(x.work_categories, i, d))}
           items={asList(r.work_categories).map((cat) => ({
             title: String(cat.label ?? ""),
             value: <span className="pts">{formatPoints(cat.points)}</span>,
@@ -877,8 +900,21 @@ function RatingSection({ config, edit }: SectionProps) {
       >
         <ListDetail
           label="Группы прописки"
+          kind="Группа"
+          kindAccusative="группу"
           wordForms={["место", "места", "мест"]}
           searchPlaceholder="Найти место, например: кизляр"
+          addLabel="Добавить группу"
+          requireWords
+          prefixMatch={false}
+          testLabel="Проверка: адрес прописки"
+          testPlaceholder="Адрес прописки, как в паспорте"
+          noMatch="Ни одна группа не подошла: баллов за прописку нет, в карточке будет «нет в списке районов»."
+          onAdd={() =>
+            set((x) => void (x.registration_groups ??= []).push({ label: "Новая группа", points: 0, places: [] }))
+          }
+          onRemove={(i) => set((x) => void x.registration_groups.splice(i, 1))}
+          onMove={(i, d) => set((x) => moveItem(x.registration_groups, i, d))}
           items={asList(r.registration_groups).map((group) => ({
             title: String(group.label ?? ""),
             value: group.refused ? (

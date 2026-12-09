@@ -551,9 +551,18 @@ export function ApplicationDetailPage() {
           {/* «Принять» / «Отказать» — будущая отправка решения в CRM по API.
               Пока недоступны: серые, не нажимаются. */}
           <div className="ah__actions">
-            <button type="button" className="btn" onClick={openProfile}>
-              Анкета
-            </button>
+            {/* «Анкета» ведёт в «Портфель» — к клиенту и всем его заявкам
+                (решение владельца 09.12.2026); человек ещё не определён —
+                раскрываем анкету ниже, как раньше. */}
+            {app.client_id ? (
+              <Link className="btn" to={`/clients/${app.client_id}`}>
+                Анкета
+              </Link>
+            ) : (
+              <button type="button" className="btn" onClick={openProfile}>
+                Анкета
+              </button>
+            )}
             {canOperateFssp && (
               <>
               <Link className="btn" to={`/applications/${app.id}/edit`} state={{ fromCard: true }}>
