@@ -272,6 +272,16 @@ export function TextInput({
  * Добавить — ввести и нажать Enter (или запятую); убрать — крестик на метке.
  * Слова хранятся строчными: сравнение в движке без учёта регистра.
  */
+/** Как сервер сравнивает слова правил с текстом заявки (client_rating._words,
+ *  fssp._normalize): регистр, ё/е, точки, дефисы и лишние пробелы не важны. */
+export function matchKey(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^0-9a-zа-я]+/g, " ")
+    .trim();
+}
+
 export function TagList({
   values,
   onChange,
@@ -297,7 +307,20 @@ export function TagList({
       .map((w) => w.trim().toLowerCase().replace(/\s+/g, " "))
       .filter(Boolean);
     if (words.length === 0) return;
-    const fresh = words.filter((w) => !values.includes(w));
+    if (words.every((w) => !matchKey(w))) {
+      setNote("Нужны буквы или цифры");
+      return;
+    }
+    // Повтор ищем так же, как сервер сравнивает слова: «Заём» и «заем» — одно и то же.
+    const known = new Set(values.map(matchKey));
+    const fresh: string[] = [];
+    for (const w of words) {
+      const key = matchKey(w);
+      if (key && !known.has(key)) {
+        known.add(key);
+        fresh.push(w);
+      }
+    }
     if (fresh.length === 0) {
       setNote(`«${words[0]}» уже есть в списке`);
     } else {

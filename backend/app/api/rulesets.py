@@ -201,8 +201,14 @@ async def simulate(
 
 
 class SaveRequest(BaseModel):
+    """Проверка на истории перед публикацией — по желанию (решение владельца
+    09.12.2026). Без неё сохранение сверяет base_version — номер активной
+    версии, от которой начинали править: иначе можно молча затереть чужую
+    публикацию. С симуляцией ту же защиту даёт её active_version_id."""
+
     yaml_text: str = Field(alias="yaml")
-    simulation_id: UUID
+    simulation_id: UUID | None = None
+    base_version: int | None = None
     comment: str
 
     model_config = {"populate_by_name": True}
@@ -224,31 +230,43 @@ async def save(
     config = _parse_yaml_or_400(payload.yaml_text)
     config_hash = compute_config_hash(config)
 
-    simulation = await session.get(RulesetSimulation, payload.simulation_id)
-    if simulation is None or simulation.requested_by != employee.id:
+    simulation: RulesetSimulation | None = None
+    if payload.simulation_id is not None:
+        simulation = await session.get(RulesetSimulation, payload.simulation_id)
+        if simulation is None or simulation.requested_by != employee.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="проверка на истории не найдена — повторите её или опубликуйте без неё",
+            )
+        if simulation.config_hash != config_hash:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="правила изменились после проверки на истории — повторите проверку",
+            )
+    elif payload.base_version is None:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="сначала прогоните симуляцию по этому конфигу",
-        )
-    if simulation.config_hash != config_hash:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="конфиг изменился после симуляции — повторите симуляцию",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="укажите base_version — версию, от которой начинали править",
         )
 
     active = await get_active_ruleset_version(session)
-    if active is None or active.id != simulation.active_version_id:
+    if simulation is not None:
+        if active is None or active.id != simulation.active_version_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="правила изменились после проверки (кто-то уже сохранил или обновился файл) — повторите проверку",
+            )
+        settings = get_settings()
+        age = datetime.now(timezone.utc) - simulation.requested_at
+        if age > timedelta(hours=settings.ruleset_simulation_ttl_hours):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="проверка на истории устарела — повторите её",
+            )
+    elif active is None or active.version != payload.base_version:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="правила изменились после симуляции (кто-то уже сохранил или обновился файл) — повторите симуляцию",
-        )
-
-    settings = get_settings()
-    age = datetime.now(timezone.utc) - simulation.requested_at
-    if age > timedelta(hours=settings.ruleset_simulation_ttl_hours):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="симуляция устарела — повторите симуляцию",
+            detail="пока вы правили, правила уже опубликовал кто-то другой — обновите страницу и внесите правки заново",
         )
 
     row = await save_ruleset_version(session, config, author_id=employee.id, config_hash=config_hash)
@@ -256,7 +274,11 @@ async def save(
     await record_audit(
         session, employee_id=employee.id, action="change_ruleset", object_type="ruleset_version",
         object_id=row.id, request=request,
-        details={"op": "save", "version": row.version, "simulation_id": str(simulation.id)},
+        details={
+            "op": "save",
+            "version": row.version,
+            "simulation_id": str(simulation.id) if simulation is not None else None,
+        },
     )
     await session.commit()
 

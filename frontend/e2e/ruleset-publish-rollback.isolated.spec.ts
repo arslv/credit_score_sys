@@ -31,7 +31,7 @@ test("правила и пороги: изменил порог → симуля
   await expect(saveButton).toBeEnabled();
   await saveButton.click();
 
-  const savedVersionText = await page.getByText(/Сохранено как версия \d+\./).innerText();
+  const savedVersionText = await page.getByText(/Опубликовано как версия \d+\./).innerText();
   const savedVersion = Number(savedVersionText.match(/\d+/)![0]);
   expect(savedVersion).toBeGreaterThan(activeVersion);
 
@@ -53,4 +53,35 @@ test("правила и пороги: изменил порог → симуля
   const rollbackVersionText = await page.getByText(/Откат сохранён как версия \d+\./).innerText();
   const rollbackVersion = Number(rollbackVersionText.match(/\d+/)![0]);
   expect(rollbackVersion).toBeGreaterThan(savedVersion);
+});
+
+// Решение владельца 09.12.2026: проверка на истории — по желанию.
+test("правила и пороги: публикация без проверки на истории", async ({ page }) => {
+  const seed = loadSeed();
+  await login(page, seed.admin.email, seed.admin.password);
+
+  await page.goto("/rulesets");
+  const activeVersionText = await page.getByText(/Активная версия: \d+/).innerText();
+  const activeVersion = Number(activeVersionText.match(/\d+/)![0]);
+
+  const saveButton = page.getByRole("button", { name: "Опубликовать" });
+  await page.getByLabel("Комментарий к версии (обязательно)").fill("e2e: публикация без проверки");
+  // Ничего не поменяли — публиковать нечего.
+  await expect(saveButton).toBeDisabled();
+
+  const autoApproveAbove = page.getByLabel("Автоодобрение выше");
+  await autoApproveAbove.fill(String(Number(await autoApproveAbove.inputValue()) + 1));
+  await expect(saveButton).toBeEnabled();
+  await saveButton.click();
+
+  const savedVersionText = await page.getByText(/Опубликовано как версия \d+\./).innerText();
+  expect(Number(savedVersionText.match(/\d+/)![0])).toBeGreaterThan(activeVersion);
+
+  const historyRow = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: String(activeVersion), exact: true }),
+  });
+  await historyRow.getByRole("button", { name: "Откатить" }).click();
+  await page.getByLabel("Причина").fill("e2e: вернуть порог после публикации без проверки");
+  await page.getByRole("button", { name: "Подтвердить откат" }).click();
+  await expect(page.getByText(/Откат сохранён как версия \d+\./)).toBeVisible();
 });

@@ -3,20 +3,30 @@
 БД и сети — классификация полностью в конфиге (sources.fssp.classification),
 правится по живым данным без изменения кода."""
 
+import re
 from decimal import Decimal
 from typing import Any
 
 from app.engine.schema import FsspCategory, FsspClassificationRule
 
 
+def _normalize(text: str) -> str:
+    """Как у рейтинга клиента (client_rating._words): регистр, ё/е, точки,
+    дефисы и лишние пробелы не важны — «Адм.штраф» совпадёт с «адм. штраф»."""
+    return " ".join(re.sub(r"[^0-9a-zа-я]+", " ", text.lower().replace("ё", "е")).split())
+
+
 def classify_production(subject_text: str, rules: list[FsspClassificationRule]) -> FsspCategory:
-    """Первое правило, чья подстрока (без учёта регистра) встречается в
-    описании производства, побеждает. Ничего не подошло -> OTHER (не шум, но
-    и не кредитный долг — по умолчанию не теряется, просто не усиливает сигнал)."""
-    lowered = subject_text.lower()
+    """Первое правило, чья подстрока встречается в описании производства,
+    побеждает (сравнение после _normalize). Ничего не подошло -> OTHER (не
+    шум, но и не кредитный долг — по умолчанию не теряется, просто не
+    усиливает сигнал)."""
+    text = _normalize(subject_text)
     for rule in rules:
-        if any(pattern.lower() in lowered for pattern in rule.match):
-            return rule.category
+        for pattern in rule.match:
+            needle = _normalize(pattern)
+            if needle and needle in text:
+                return rule.category
     return FsspCategory.OTHER
 
 

@@ -106,6 +106,7 @@ def test_contacts_missing_is_not_counted(config):
     ("employer", "position", "employment_type", "points"),
     [
         ("Школа № 12", "учительница", "employed", 300),
+        ("ШКОЛА", "  Учитель-Логопед ", "employed", 300),
         ("ОМВД по району", "инспектор", "employed", 300),
         ("Сбербанк", "менеджер", "employed", 230),
         ("05.ру", "продавец", "employed", 150),

@@ -2543,15 +2543,20 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** SaveRequest */
+        /**
+         * SaveRequest
+         * @description Проверка на истории перед публикацией — по желанию (решение владельца
+         *     09.12.2026). Без неё сохранение сверяет base_version — номер активной
+         *     версии, от которой начинали править: иначе можно молча затереть чужую
+         *     публикацию. С симуляцией ту же защиту даёт её active_version_id.
+         */
         SaveRequest: {
             /** Yaml */
             yaml: string;
-            /**
-             * Simulation Id
-             * Format: uuid
-             */
-            simulation_id: string;
+            /** Simulation Id */
+            simulation_id?: string | null;
+            /** Base Version */
+            base_version?: number | null;
             /** Comment */
             comment: string;
         };
@@ -2652,6 +2657,24 @@ export interface components {
             /** Contacts */
             contacts?: components["schemas"]["ContactIn"][];
             applicant?: components["schemas"]["ApplicantPassportIn"] | null;
+            spouse?: components["schemas"]["ScoringSpouseIn"] | null;
+        };
+        /**
+         * ScoringSpouseIn
+         * @description Расширение (08.12.2026): супруг(а) клиента из CRM (customer_spouse) —
+         *     ФИО, телефон, дата рождения; для проверок супруга.
+         */
+        ScoringSpouseIn: {
+            /** Lastname */
+            lastName?: string | null;
+            /** Firstname */
+            firstName?: string | null;
+            /** Fathername */
+            fatherName?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Birthdate */
+            birthDate?: string | null;
         };
         /** SimulateRequest */
         SimulateRequest: {

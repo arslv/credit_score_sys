@@ -300,6 +300,11 @@ export function RulesetsPage() {
   const [showAllVersions, setShowAllVersions] = useState(false);
   // Поля визуального редактора с неверным вводом — пока есть, проверять и публиковать нельзя.
   const [invalidCount, setInvalidCount] = useState(0);
+  // Версия, от которой начали править: без проверки на истории сервер по ней
+  // понимает, не опубликовал ли кто-то другой правила, пока мы правили.
+  const [baseVersion, setBaseVersion] = useState<number | null>(null);
+  // Блок YAML для разработчиков скрыт, пока его не откроют кнопкой.
+  const [showYaml, setShowYaml] = useState(false);
   const yamlRef = useRef<HTMLTextAreaElement>(null);
 
   // Справочник → место в YAML: выделяем строку и прокручиваем её в верхнюю треть.
@@ -332,7 +337,10 @@ export function RulesetsPage() {
   });
 
   useEffect(() => {
-    if (activeQuery.data && !yamlText) setYamlText(activeQuery.data.yaml);
+    if (activeQuery.data && !yamlText) {
+      setYamlText(activeQuery.data.yaml);
+      setBaseVersion(activeQuery.data.version);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeQuery.data]);
 
@@ -354,6 +362,8 @@ export function RulesetsPage() {
   }
 
   const hasInputErrors = !!parseError || invalidCount > 0;
+  const unchanged = !!activeQuery.data && yamlText === activeQuery.data.yaml;
+  const yamlVisible = showYaml || !!parseError;
 
   // Визуальный редактор правит объект конфига — превращаем его обратно в текст
   // YAML: текст остаётся единственным, что уходит на проверку и публикацию.
@@ -375,16 +385,19 @@ export function RulesetsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!simulation) throw new Error("сначала прогоните симуляцию");
+      // Проверка на истории — по желанию: если была, сервер сверит её, иначе — версию, от которой правили.
       const { data, error } = await api.POST("/api/rulesets/save", {
-        body: { yaml: yamlText, simulation_id: simulation.simulation_id, comment: publishComment.trim() },
+        body: simulation
+          ? { yaml: yamlText, simulation_id: simulation.simulation_id, comment: publishComment.trim() }
+          : { yaml: yamlText, base_version: baseVersion, comment: publishComment.trim() },
       });
       if (error) throw new Error(typeof (error as any).detail === "string" ? (error as any).detail : "не удалось сохранить");
       return data as unknown as { version: number };
     },
     onSuccess: (data) => {
       setSaveError(null);
-      setSaveSuccess(`Сохранено как версия ${data.version}.`);
+      setSaveSuccess(`Опубликовано как версия ${data.version}.`);
+      setBaseVersion(data.version);
       setSimulation(null);
       setPublishComment("");
       void queryClient.invalidateQueries({ queryKey: ["ruleset-versions"] });
@@ -477,7 +490,7 @@ export function RulesetsPage() {
             <RulesEditor config={parsed} onChange={applyConfig} onInvalidChange={setInvalidCount} />
           ) : (
             <p role="alert" className="alert">
-              Текст правил не читается — исправьте его в блоке «Для разработчиков» ниже.
+              Текст правил не читается — исправьте его в блоке YAML ниже.
             </p>
           )}
           {invalidCount > 0 && (
@@ -491,10 +504,11 @@ export function RulesetsPage() {
           <div className="rules-step">
             <div className="rules-step__head">
               <span className="rules-step__n">1</span>Проверьте на истории заявок
+              <span className="rules-step__optional">необязательно</span>
             </div>
             <button
               className="btn"
-              disabled={simulateMutation.isPending || hasInputErrors}
+              disabled={simulateMutation.isPending || hasInputErrors || unchanged}
               onClick={() => simulateMutation.mutate()}
             >
               {simulateMutation.isPending ? "Считаем…" : "Проверить на истории"}
@@ -502,7 +516,7 @@ export function RulesetsPage() {
             {simulateError && <p role="alert" className="alert">{simulateError}</p>}
             {!simulation && (
               <p className="rules-step__hint">
-                Измените правила и нажмите — увидите, сколько решений поменяется. Без проверки опубликовать нельзя.
+                Покажет, сколько прошлых решений поменялось бы с новыми правилами.
               </p>
             )}
             {simulation && <SimulationResult simulation={simulation} />}
@@ -527,22 +541,33 @@ export function RulesetsPage() {
             </div>
             <button
               className="btn btn-primary"
-              disabled={!simulation || !publishComment.trim() || saveMutation.isPending}
+              disabled={unchanged || hasInputErrors || !publishComment.trim() || saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
             >
-              Опубликовать
+              {saveMutation.isPending ? "Публикуем…" : "Опубликовать"}
             </button>
+            {unchanged && !saveSuccess && <p className="rules-step__hint">Измените правила — пока публиковать нечего.</p>}
             {saveError && <p role="alert" className="alert">{saveError}</p>}
             {saveSuccess && <p className="badge badge-success">{saveSuccess}</p>}
           </div>
         </aside>
       </div>
 
-      <details className="rules-expert">
-        <summary>
-          Для разработчиков — правила текстом (YAML)
-          <span className="muted"> · новые виды правил, технические настройки, справочник полей</span>
-        </summary>
+      <div className="rules-yaml-toggle">
+        <button
+          type="button"
+          className="btn btn-small"
+          aria-expanded={yamlVisible}
+          aria-controls="rules-yaml"
+          disabled={!!parseError}
+          onClick={() => setShowYaml((v) => !v)}
+        >
+          {yamlVisible ? "Скрыть YAML" : "Показать YAML"}
+        </button>
+        <span className="muted">для разработчиков: новые виды правил и технические настройки</span>
+      </div>
+      {yamlVisible && (
+      <section className="rules-expert" id="rules-yaml" aria-label="Правила текстом (YAML)">
         <div className="rules-expert__body">
           <div className="rules-expert__editor">
             <textarea
@@ -561,7 +586,8 @@ export function RulesetsPage() {
           </div>
           <RulesetReference onLocate={locateInEditor} />
         </div>
-      </details>
+      </section>
+      )}
 
       <h2 className="rules-history-title">История версий</h2>
       {versionsQuery.isLoading && <LoadingState />}

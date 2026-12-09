@@ -7,6 +7,7 @@ test("пороги по ПДН: проценты, запятая и точка �
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets");
 
+  await page.getByRole("button", { name: "Показать YAML" }).click();
   const yamlBox = page.getByLabel("YAML конфига правил");
 
   await page.getByRole("tab", { name: "Ручная проверка" }).click();
@@ -29,6 +30,7 @@ test("кнопочный режим: слово в группу прописки
   const seed = loadSeed();
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets?tab=rating");
+  await page.getByRole("button", { name: "Показать YAML" }).click();
   const yamlBox = page.getByLabel("YAML конфига правил");
 
   const add = page.getByLabel("районы без баллов: места: добавить");
@@ -49,6 +51,14 @@ test("кнопочный режим: слово в группу прописки
   await page.getByRole("textbox", { name: "Возраст клиента меньше", exact: true }).fill("22");
   await expect(page.getByRole("button", { name: "Проверить на истории" })).toBeEnabled();
   await expect(yamlBox).toHaveValue(/value: 22/);
+
+  // Особые условия: «да/нет» — кнопками, второе условие читается через «и».
+  await page.getByRole("tab", { name: "Решение по баллу" }).click();
+  const repeat = page.getByRole("radiogroup", { name: "Повторный клиент" });
+  await repeat.getByRole("radio", { name: "нет" }).click();
+  await expect(repeat.getByRole("radio", { name: "нет" })).toHaveAttribute("aria-checked", "true");
+  await expect(yamlBox).toHaveValue(/is_repeat: false/);
+  await expect(page.getByLabel("и просрочек по прошлым договорам")).toHaveValue("0");
 });
 
 // T23: ролей три — правила меняет admin; оператор сюда не допускается.
@@ -70,7 +80,7 @@ test("справочник полей YAML: поиск находит призн
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets");
 
-  await page.getByText("Для разработчиков — правила текстом (YAML)").click();
+  await page.getByRole("button", { name: "Показать YAML" }).click();
   const reference = page.getByRole("complementary", { name: "Справочник полей" });
   await reference.getByLabel("Поиск по справочнику полей").fill("просрочк");
   await expect(reference.getByText("features.bki_max_overdue_6mo / 12mo / 24mo")).toBeVisible();
@@ -83,7 +93,7 @@ test("справочник полей: клик по полю выделяет �
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets");
 
-  await page.getByText("Для разработчиков — правила текстом (YAML)").click();
+  await page.getByRole("button", { name: "Показать YAML" }).click();
   const reference = page.getByRole("complementary", { name: "Справочник полей" });
   await reference.getByLabel("Поиск по справочнику полей").fill("cache_days");
   await reference.getByRole("button", { name: /bki\.cache_days/ }).click();

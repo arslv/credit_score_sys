@@ -4831,10 +4831,6 @@
             "type": "integer",
             "title": "Max Total"
           },
-          "scaled": {
-            "type": "integer",
-            "title": "Scaled"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ClientRatingItemOut"
@@ -4878,7 +4874,6 @@
           "total",
           "min_total",
           "max_total",
-          "scaled",
           "items",
           "guarantor_reasons",
           "guarantor_required_for_approval",
@@ -7459,9 +7454,27 @@
             "title": "Yaml"
           },
           "simulation_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Simulation Id"
+          },
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
           },
           "comment": {
             "type": "string",
@@ -7471,10 +7484,10 @@
         "type": "object",
         "required": [
           "yaml",
-          "simulation_id",
           "comment"
         ],
-        "title": "SaveRequest"
+        "title": "SaveRequest",
+        "description": "Проверка на истории перед публикацией — по желанию (решение владельца\n09.12.2026). Без неё сохранение сверяет base_version — номер активной\nверсии, от которой начинали править: иначе можно молча затереть чужую\nпубликацию. С симуляцией ту же защиту даёт её active_version_id."
       },
       "ScheduleItemOut": {
         "properties": {
@@ -7903,6 +7916,16 @@
                 "type": "null"
               }
             ]
+          },
+          "spouse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoringSpouseIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7911,6 +7934,68 @@
         ],
         "title": "ScoringIn",
         "description": "ScoringRequest из их api.yml + необязательные расширения."
+      },
+      "ScoringSpouseIn": {
+        "properties": {
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastname"
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firstname"
+          },
+          "fatherName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fathername"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birthdate"
+          }
+        },
+        "type": "object",
+        "title": "ScoringSpouseIn",
+        "description": "Расширение (08.12.2026): супруг(а) клиента из CRM (customer_spouse) —\nФИО, телефон, дата рождения; для проверок супруга."
       },
       "SimulateRequest": {
         "properties": {

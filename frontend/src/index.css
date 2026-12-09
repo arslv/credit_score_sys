@@ -2312,6 +2312,130 @@ mark {
   font-size: var(--font-sm);
 }
 
+/* Особые условия: номер, «Если» строками, «То» строками на подложке.
+   Все поля одной ширины — значения стоят ровным столбцом. */
+.re-conds {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.re-cond {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.re-cond__n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 11px;
+  border: var(--line);
+  border-radius: 50%;
+  background: var(--color-subtle);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.re-cond__body {
+  overflow: hidden;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.re-cond__part {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.re-cond__part--then {
+  border-top: var(--line);
+  background: var(--color-subtle);
+}
+
+.re-cond__tag {
+  padding-top: 9px;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.re-cond__part--then .re-cond__tag {
+  color: var(--color-accent);
+}
+
+.re-cond__rows {
+  display: grid;
+  gap: 6px;
+}
+
+.re-cond__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 34px;
+  font-size: var(--font-sm);
+}
+
+.re-cond__control {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Кнопки-варианты (да/нет, ликвидность). */
+.rf-seg {
+  display: flex;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.rf-seg__item {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-sm);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.rf-seg__item[aria-checked="true"] {
+  background: var(--color-accent);
+  color: #ffffff;
+  font-weight: var(--weight-medium);
+}
+
+@media (hover: hover) {
+  .rf-seg__item[aria-checked="false"]:hover {
+    color: var(--color-text);
+  }
+}
+
+.rf-seg__item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
 /* Возраст — таблица баллов. */
 .re-table-wrap {
   overflow-x: auto;
@@ -2402,8 +2526,28 @@ mark {
 }
 
 /* Экспертный режим: редактор и справочник рядом. */
-.rules-expert {
+.rules-step__optional {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: var(--line);
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-normal);
+  color: var(--color-text-muted);
+}
+
+.rules-yaml-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   margin-top: var(--space-4);
+  font-size: var(--font-sm);
+}
+
+.rules-expert {
+  padding-top: var(--space-4);
+  margin-top: var(--space-3);
   border: var(--line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);

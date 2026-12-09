@@ -74,7 +74,7 @@ const MATRIX_WHEN: Record<string, { label: string; kind: "number" | "bool" | "li
   amount_gt: { label: "Сумма рассрочки больше", kind: "number", spec: MONEY },
   goods_liquidity: { label: "Ликвидность товара", kind: "liquidity" },
   is_repeat: { label: "Повторный клиент", kind: "bool" },
-  prior_defaults: { label: "Просрочек по прошлым договорам", kind: "number", spec: { min: 0, integer: true } },
+  prior_defaults: { label: "Просрочек по прошлым договорам", kind: "number", spec: { unit: "шт.", min: 0, integer: true } },
 };
 
 const MATRIX_OVERRIDE: Record<string, { label: string; spec: NumberSpec }> = {
@@ -242,39 +242,49 @@ function DecisionSection({ config, edit }: SectionProps) {
 
       <Group
         title="Особые условия"
-        intro="Если заявка подходит под условие — пороги меняются. Подошло несколько — действуют все, нижнее в списке главнее."
+        intro="Если заявка подходит под условие — пороги меняются. Подошло несколько — действуют все, а где они расходятся, главнее нижнее."
       >
         {matrix.length === 0 && <p className="re-missing">Особых условий нет.</p>}
-        <ol className="re-cards">
+        <ol className="re-conds">
           {matrix.map((entry, index) => (
-            <li key={index} className="re-card">
-              <div className="re-card__side">
-                <span className="re-card__tag">Если</span>
-                {Object.entries(entry?.when ?? {}).map(([key, value]) => (
-                  <MatrixWhen
-                    key={key}
-                    field={key}
-                    value={value}
-                    onCommit={(v) => edit((c) => void (c.matrix[index].when[key] = v))}
-                  />
-                ))}
-              </div>
-              <div className="re-card__side">
-                <span className="re-card__tag">То</span>
-                {Object.entries(entry?.override ?? {}).map(([key, value]) => {
-                  const meta = MATRIX_OVERRIDE[key];
-                  return meta ? (
-                    <InlineNumber
-                      key={key}
-                      label={meta.label}
-                      value={value}
-                      spec={meta.spec}
-                      onCommit={(v) => edit((c) => void (c.matrix[index].override[key] = v))}
-                    />
-                  ) : (
-                    <DevOnly key={key} name={key} value={value} />
-                  );
-                })}
+            <li key={index} className="re-cond">
+              <span className="re-cond__n" aria-hidden>
+                {index + 1}
+              </span>
+              <div className="re-cond__body">
+                <div className="re-cond__part">
+                  <span className="re-cond__tag">Если</span>
+                  <div className="re-cond__rows">
+                    {Object.entries(entry?.when ?? {}).map(([key, value], i) => (
+                      <MatrixWhen
+                        key={key}
+                        field={key}
+                        value={value}
+                        joined={i > 0}
+                        onCommit={(v) => edit((c) => void (c.matrix[index].when[key] = v))}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="re-cond__part re-cond__part--then">
+                  <span className="re-cond__tag">То</span>
+                  <div className="re-cond__rows">
+                    {Object.entries(entry?.override ?? {}).map(([key, value], i) => {
+                      const meta = MATRIX_OVERRIDE[key];
+                      return meta ? (
+                        <CondNumber
+                          key={key}
+                          label={joinLabel(meta.label, i > 0)}
+                          value={value}
+                          spec={meta.spec}
+                          onCommit={(v) => edit((c) => void (c.matrix[index].override[key] = v))}
+                        />
+                      ) : (
+                        <DevOnly key={key} name={key} value={value} />
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </li>
           ))}
@@ -284,39 +294,21 @@ function DecisionSection({ config, edit }: SectionProps) {
   );
 }
 
-function MatrixWhen({ field, value, onCommit }: { field: string; value: unknown; onCommit: (v: unknown) => void }) {
-  const meta = MATRIX_WHEN[field];
-  const id = useId();
-  if (!meta) return <DevOnly name={field} value={value} />;
-  if (meta.kind === "number") {
-    return <InlineNumber label={meta.label} value={value} spec={meta.spec} onCommit={onCommit} />;
-  }
-  if (meta.kind === "bool") {
-    return (
-      <span className="re-inline">
-        <label htmlFor={id}>{meta.label}</label>
-        <select id={id} value={value ? "yes" : "no"} onChange={(e) => onCommit(e.target.value === "yes")}>
-          <option value="yes">да</option>
-          <option value="no">нет</option>
-        </select>
-      </span>
-    );
-  }
+/** Второе и следующие условия читаются как продолжение фразы: «…и повторный клиент». */
+function joinLabel(label: string, joined: boolean): string {
+  return joined ? `и ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label;
+}
+
+function CondRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <span className="re-inline">
-      <label htmlFor={id}>{meta.label}</label>
-      <select id={id} value={String(value)} onChange={(e) => onCommit(e.target.value)}>
-        {["low", "medium", "high"].map((level) => (
-          <option key={level} value={level}>
-            {liquidityLabel(level)}
-          </option>
-        ))}
-      </select>
-    </span>
+    <div className="re-cond__row">
+      {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
+      <div className="re-cond__control">{children}</div>
+    </div>
   );
 }
 
-function InlineNumber({
+function CondNumber({
   label,
   value,
   spec,
@@ -329,10 +321,85 @@ function InlineNumber({
 }) {
   const id = useId();
   return (
-    <span className="re-inline">
-      <label htmlFor={id}>{label}</label>
-      <NumberInput id={id} value={value} spec={spec} onCommit={onCommit} width={spec?.unit === "₽" ? 150 : 120} />
-    </span>
+    <CondRow label={label} htmlFor={id}>
+      <NumberInput id={id} value={value} spec={spec} onCommit={onCommit} width={COND_CONTROL_WIDTH} />
+    </CondRow>
+  );
+}
+
+const COND_CONTROL_WIDTH = 180;
+
+/** Выбор из нескольких вариантов кнопками — все варианты видны сразу. */
+function Segmented({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="rf-seg" role="radiogroup" aria-label={label} style={{ width: COND_CONTROL_WIDTH }}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          className="rf-seg__item"
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MatrixWhen({
+  field,
+  value,
+  joined,
+  onCommit,
+}: {
+  field: string;
+  value: unknown;
+  joined: boolean;
+  onCommit: (v: unknown) => void;
+}) {
+  const meta = MATRIX_WHEN[field];
+  if (!meta) return <DevOnly name={field} value={value} />;
+  const label = joinLabel(meta.label, joined);
+  if (meta.kind === "number") {
+    return <CondNumber label={label} value={value} spec={meta.spec} onCommit={onCommit} />;
+  }
+  if (meta.kind === "bool") {
+    return (
+      <CondRow label={label}>
+        <Segmented
+          label={meta.label}
+          value={value ? "yes" : "no"}
+          options={[
+            { value: "yes", label: "да" },
+            { value: "no", label: "нет" },
+          ]}
+          onChange={(v) => onCommit(v === "yes")}
+        />
+      </CondRow>
+    );
+  }
+  return (
+    <CondRow label={label}>
+      <Segmented
+        label={meta.label}
+        value={String(value)}
+        options={["low", "medium", "high"].map((level) => ({ value: level, label: liquidityLabel(level) }))}
+        onChange={onCommit}
+      />
+    </CondRow>
   );
 }
 
@@ -516,9 +583,6 @@ function StopsSection({ config, edit }: SectionProps) {
           outcome={() => "Отказ"}
         />
       </Group>
-      <Group title="Перед запросом в БКИ" intro="Сработал — отказ, платный отчёт БКИ не заказывается.">
-        <RuleList rules={asList(config?.stage_b_pre_bki)} path="stage_b_pre_bki" edit={edit} outcome={() => "Отказ"} />
-      </Group>
       <p className="re-note">Включить, выключить или добавить новое правило может разработчик.</p>
     </>
   );
@@ -675,7 +739,7 @@ function RatingSection({ config, edit }: SectionProps) {
 
       <Group
         title="Работа"
-        intro="Слова ищутся в начале слов места работы и должности: «учител» найдёт «учитель» и «учительница». Считается первая подошедшая категория сверху."
+        intro="Слово совпадает с началом слова в месте работы или должности: «учител» найдёт «учитель» и «учительница». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Считается первая подошедшая категория сверху."
       >
         <ol className="re-cards re-cards--stack">
           {asList(r.work_categories).map((cat, i) => (
@@ -712,7 +776,7 @@ function RatingSection({ config, edit }: SectionProps) {
 
       <Group
         title="Прописка"
-        intro="Место ищется целым словом в адресе прописки. Считается первая подошедшая группа сверху."
+        intro="Место ищется в адресе прописки целым словом: «кизляр» не найдёт «кизлярский». Пишите только название, без «район», «р-н», «г.». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Считается первая подошедшая группа сверху."
       >
         <ol className="re-cards re-cards--stack">
           {asList(r.registration_groups).map((group, i) => (
@@ -800,7 +864,7 @@ function ChecksSection({ config, edit }: SectionProps) {
 
       <Group
         title="Как разбираем долги ФССП"
-        intro="По словам в названии производства. Подошло под несколько — считается группа выше."
+        intro="Слово ищется в названии производства как часть текста: «кредит» найдёт «кредитному». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Подошло под несколько — считается группа выше."
       >
         <ol className="re-cards re-cards--stack">
           {classification.map((rule, i) => {

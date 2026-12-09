@@ -11,6 +11,24 @@ def test_classify_matches_case_insensitively():
     assert classify_production("Штраф ГИБДД за превышение", _RULES) is FsspCategory.NOISE
 
 
+def test_classify_ignores_case_yo_dots_and_spaces():
+    """Слова в админке пишут как угодно: «адм. штраф», «Заём», «микро-займ» —
+    регистр, ё/е, точки, дефисы и лишние пробелы не мешают совпадению."""
+    rules = [
+        FsspClassificationRule(category=FsspCategory.NOISE, match=["Адм. штраф"]),
+        FsspClassificationRule(category=FsspCategory.CREDIT_DEBT, match=["заём", "микро-займ"]),
+    ]
+    assert classify_production("АДМ.ШТРАФ  по постановлению", rules) is FsspCategory.NOISE
+    assert classify_production("Взыскание займа", rules) is FsspCategory.OTHER  # «заем» ≠ «займа»
+    assert classify_production("Взыскание по договору заема", rules) is FsspCategory.CREDIT_DEBT
+    assert classify_production("Долг по МИКРО ЗАЙМУ", rules) is FsspCategory.CREDIT_DEBT
+
+
+def test_classify_blank_pattern_matches_nothing():
+    rules = [FsspClassificationRule(category=FsspCategory.NOISE, match=[" . "])]
+    assert classify_production("Штраф ГИБДД", rules) is FsspCategory.OTHER
+
+
 def test_classify_credit_debt():
     assert classify_production("Взыскание по кредитному договору", _RULES) is FsspCategory.CREDIT_DEBT
 

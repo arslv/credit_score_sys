@@ -275,7 +275,63 @@ async def test_save_with_stale_active_version_rejected(admin_client, session_fac
         "/api/rulesets/save", json={"yaml": _dump_yaml(config), "simulation_id": result["simulation_id"], "comment": "тест: публикация для проверки"}
     )
     assert response.status_code == 409
-    assert "повторите симуляцию" in response.json()["detail"]
+    assert "повторите проверку" in response.json()["detail"]
+
+
+# Решение владельца 09.12.2026: проверка на истории перед публикацией — по
+# желанию. Без неё защиту от затирания чужой публикации даёт base_version.
+async def test_save_without_simulation_publishes_when_base_version_is_active(
+    admin_client, session_factory, active_ruleset
+):
+    await create_employee(session_factory, email="rm6b@example.com", role="admin")
+    await login(admin_client, "rm6b@example.com")
+    config = load_config(active_ruleset)
+    raw = config.model_dump(mode="json")
+    for rule in raw["hard_stops"]:
+        if rule["id"] == "age_min":
+            rule["value"] = rule["value"] + 1
+
+    response = await admin_client.post(
+        "/api/rulesets/save",
+        json={
+            "yaml": yaml.safe_dump(raw, sort_keys=False, allow_unicode=True),
+            "base_version": active_ruleset.version,
+            "comment": "тест: без проверки на истории",
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["version"] == active_ruleset.version + 1
+
+
+async def test_save_without_simulation_rejects_stale_base_version(admin_client, session_factory, active_ruleset):
+    await create_employee(session_factory, email="rm6c@example.com", role="admin")
+    await login(admin_client, "rm6c@example.com")
+    config = load_config(active_ruleset)
+
+    async with session_factory() as session:
+        from app.engine.versions import save_ruleset_version
+
+        other_config = config.model_copy(update={"effective_from": date.today()})
+        await save_ruleset_version(session, other_config, author_id=None)
+        await session.commit()
+
+    response = await admin_client.post(
+        "/api/rulesets/save",
+        json={"yaml": _dump_yaml(config), "base_version": active_ruleset.version, "comment": "тест: устаревшая база"},
+    )
+    assert response.status_code == 409
+    assert "обновите страницу" in response.json()["detail"]
+
+
+async def test_save_without_simulation_and_base_version_rejected(admin_client, session_factory, active_ruleset):
+    await create_employee(session_factory, email="rm6d@example.com", role="admin")
+    await login(admin_client, "rm6d@example.com")
+    config = load_config(active_ruleset)
+
+    response = await admin_client.post(
+        "/api/rulesets/save", json={"yaml": _dump_yaml(config), "comment": "тест: нет ни проверки, ни базы"}
+    )
+    assert response.status_code == 422
 
 
 async def test_save_with_expired_simulation_rejected(admin_client, session_factory, active_ruleset):
