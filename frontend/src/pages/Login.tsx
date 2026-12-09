@@ -2,13 +2,15 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { Icon } from "../components/icons";
 import { useAuth } from "../auth/AuthProvider";
-import { Logo } from "../components/Logo";
+import { LogoMark } from "../components/Logo";
 import { ErrorState } from "../components/ui";
 
-// T23: экран входа — слева бренд (сетка на градиенте, три тезиса, пример
-// карточки решения), справа форма: крупные поля с иконками, показ символов
-// пароля, крупная кнопка. Иконки — Phosphor (components/icons), знак — свой SVG
-// (components/Logo).
+const ERROR_ID = "login-error";
+
+// Экран входа в закрытую систему: всегда тёмный, независимо от темы
+// приложения. По центру знак и форма. Тени, радиусы, анимации и контраст —
+// по правилам better-ui / better-motion / better-colors (jakubkrehel/skills),
+// см. стили `.login` в index.css.
 export function LoginPage() {
   const { employee, login } = useAuth();
   const location = useLocation();
@@ -32,83 +34,38 @@ export function LoginPage() {
     if (!result.ok) setError(result.error);
   }
 
+  const invalid = error !== null;
+
   return (
     <main className="login">
-      <aside className="login__brand" aria-hidden="true">
-        <Logo variant="light" />
-
-        <div className="login__pitch">
-          <p className="login__headline">Решения по заявкам на рассрочку — быстро и с понятной причиной</p>
-          <ul className="login__points">
-            <li>
-              <span className="login__point-icon">
-                <Icon name="Timer" weight="duotone" />
-              </span>
-              <span>
-                <strong>Решение за минуты.</strong> Паспорт и реестры проверяются сразу после подачи заявки.
-              </span>
-            </li>
-            <li>
-              <span className="login__point-icon">
-                <Icon name="SealCheck" weight="duotone" />
-              </span>
-              <span>
-                <strong>Каждое решение объяснено.</strong> Причина и пороги видны в карточке заявки.
-              </span>
-            </li>
-            <li>
-              <span className="login__point-icon">
-                <Icon name="UserCircleGear" weight="duotone" />
-              </span>
-              <span>
-                <strong>Доступ по ролям.</strong> Каждый просмотр персональных данных записывается в журнал.
-              </span>
-            </li>
-          </ul>
-
-          {/* Пример карточки решения — иллюстрация, не реальные данные. */}
-          <div className="login__preview">
-            <div className="login__preview-top">
-              <span className="login__preview-badge">
-                <Icon name="SealCheck" weight="fill" size={14} /> Одобрено
-              </span>
-              <span className="login__preview-id">Заявка №1042</span>
-            </div>
-            <div className="login__preview-score">
-              <span className="login__preview-number">788</span>
-              <span className="login__preview-unit">баллов БКИ</span>
-            </div>
-            <div className="login__preview-scale">
-              <span style={{ left: "79%" }} />
-            </div>
-            <div className="login__preview-meta">
-              <span>ПДН 24%</span>
-              <span>ФССП: чисто</span>
-              <span>65 500 ₽ · 12 мес.</span>
-            </div>
-          </div>
+      <div className="login__stage">
+        <div className="login__brand login__enter">
+          <LogoMark size={40} />
+          <span className="login__wordmark">
+            DIALOG <span>Scoring</span>
+          </span>
         </div>
 
-        <span />
-      </aside>
-
-      <section className="login__panel">
-        <form className="login__card" onSubmit={handleSubmit}>
-          <h1>Вход в админку</h1>
-          <p className="login__subtitle">Введите рабочий email и пароль.</p>
+        <form className="login__card login__enter" onSubmit={handleSubmit}>
+          <h1>Вход</h1>
+          <p className="login__subtitle">Только для сотрудников.</p>
 
           <label className="login__field">
             <span className="login__label">Email</span>
             <span className="login__input">
-              <Icon name="EnvelopeSimple" weight="regular" />
+              <Icon name="EnvelopeSimple" weight="regular" size={18} />
               <input
                 type="email"
+                name="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoFocus
                 autoComplete="username"
+                spellCheck={false}
                 placeholder="name@company.ru"
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? ERROR_ID : undefined}
               />
             </span>
           </label>
@@ -116,14 +73,16 @@ export function LoginPage() {
           <label className="login__field">
             <span className="login__label">Пароль</span>
             <span className="login__input">
-              <Icon name="LockSimple" weight="regular" />
+              <Icon name="LockSimple" weight="regular" size={18} />
               <input
                 type={showPassword ? "text" : "password"}
+                name="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
-                placeholder="Ваш пароль"
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? ERROR_ID : undefined}
               />
               <button
                 type="button"
@@ -133,20 +92,31 @@ export function LoginPage() {
                 aria-label={showPassword ? "Скрыть символы" : "Показать символы"}
                 onClick={() => setShowPassword((v) => !v)}
               >
-                {showPassword ? <Icon name="EyeSlash" weight="regular" /> : <Icon name="Eye" weight="regular" />}
+                {showPassword ? (
+                  <Icon name="EyeSlash" weight="regular" size={18} />
+                ) : (
+                  <Icon name="Eye" weight="regular" size={18} />
+                )}
               </button>
             </span>
           </label>
 
-          {error && <ErrorState message={error} />}
+          {error && (
+            <div id={ERROR_ID} className="login__error">
+              <ErrorState message={error} />
+            </div>
+          )}
 
-          <button type="submit" disabled={submitting} className="btn btn-primary login__submit">
+          <button type="submit" disabled={submitting} className="login__submit">
             {submitting ? "Входим…" : "Войти"}
-            {!submitting && <Icon name="ArrowRight" weight="bold" size={18} />}
           </button>
-
         </form>
-      </section>
+
+        <p className="login__foot login__enter">
+          <Icon name="ShieldCheck" weight="duotone" size={16} />
+          Доступ по ролям. Действия записываются в журнал.
+        </p>
+      </div>
     </main>
   );
 }

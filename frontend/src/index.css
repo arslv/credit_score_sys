@@ -2354,216 +2354,107 @@ mark {
   font-size: var(--font-md);
 }
 
+/* Экран входа. Всегда тёмный, свои токены (не зависят
+   от темы приложения). Правила jakubkrehel/skills:
+   - контраст измерен: текст 16.7:1, вторичный 7.2:1, подпись внизу 5.9:1,
+     белый на кнопке 5.5:1, рамка поля 3.4:1 (1.4.11), фокус 6.7:1;
+   - глубина карточки — кольцо тенью (тёмная тема), прозрачная рамка остаётся
+     для режима forced-colors;
+   - вход — один раз, группы с шагом 100 мс; движение и размытие только при
+     prefers-reduced-motion: no-preference, иначе только прозрачность;
+   - нажатие кнопки — scale 0.96 за 150 мс; наведение — только при hover: hover. */
 .login {
+  --login-bg: #0a0a0c;
+  --login-surface: #141417;
+  --login-field: #0e0e11;
+  --login-text: #f4f4f5;
+  --login-text-secondary: #a1a1aa;
+  --login-text-tertiary: #8b8b94;
+  --login-border-field: #66666f;
+  --login-ring: rgba(255, 255, 255, 0.08);
+  --login-ring-hover: rgba(255, 255, 255, 0.13);
+  --login-accent: #3157f5;
+  --login-accent-hover: #2a4de0;
+  --login-focus: #7b96ff;
   min-height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  background: var(--color-bg);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 48px 16px;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(49, 87, 245, 0.16), transparent 70%),
+    var(--login-bg);
+  color: var(--login-text);
+  color-scheme: dark;
+}
+
+.login__stage {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
 }
 
 .login__brand {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  /* Блок с описанием — по центру панели; логотип — в углу (ниже). */
-  justify-content: center;
   align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-6) var(--space-7);
-  overflow: hidden;
-  color: #ffffff;
-  background:
-    radial-gradient(circle at 85% 8%, rgba(255, 255, 255, 0.16), transparent 40%),
-    radial-gradient(circle at 5% 100%, rgba(140, 100, 255, 0.5), transparent 45%),
-    linear-gradient(155deg, #1d3cd0 0%, #3b44dc 50%, #6447df 100%);
+  gap: 12px;
 }
 
-/* Тонкая сетка поверх градиента. */
-.login__brand::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse at 30% 50%, #000 30%, transparent 80%);
-  pointer-events: none;
-}
-
-.login__brand > * {
-  position: relative;
-}
-
-.login__brand > :first-child {
-  position: absolute;
-  top: var(--space-6);
-  left: var(--space-7);
-}
-
-.login__pitch {
-  max-width: 500px;
-}
-
-.login__headline {
-  margin: 0 0 var(--space-6);
-  font-size: 34px;
-  font-weight: var(--weight-bold);
-  line-height: 1.18;
-  letter-spacing: -0.025em;
-}
-
-.login__points {
-  list-style: none;
-  margin: 0 0 var(--space-6);
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  font-size: var(--font-md);
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.login__points li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.login__points strong {
-  color: #ffffff;
-  font-weight: var(--weight-bold);
-}
-
-.login__point-icon {
+.login__brand svg {
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
-/* Пример карточки решения — ровная, чёткая. */
-.login__preview {
-  max-width: 360px;
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  border-radius: 14px;
-  background: #ffffff;
-  color: #1c2430;
-  box-shadow: 0 24px 48px rgba(10, 16, 60, 0.32), 0 2px 6px rgba(10, 16, 60, 0.2);
+.login__wordmark {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--login-text);
 }
 
-.login__preview-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.login__preview-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px 3px 8px;
-  border-radius: 999px;
-  background: #ecfdf3;
-  color: #067647;
-  font-size: 12px;
-  font-weight: var(--weight-bold);
-}
-
-.login__preview-id {
-  font-size: 12px;
-  color: #667085;
-}
-
-.login__preview-score {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: var(--space-3) 0 var(--space-2);
-}
-
-.login__preview-number {
-  font-size: 28px;
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.login__preview-unit {
-  font-size: 13px;
-  color: #667085;
-}
-
-.login__preview-scale {
-  position: relative;
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, #c4320a 0 45%, #b8860b 45% 70%, #12805c 70% 100%);
-}
-
-.login__preview-scale span {
-  position: absolute;
-  top: -4px;
-  width: 14px;
-  height: 14px;
-  margin-left: -7px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: 3px solid #1c2430;
-}
-
-.login__preview-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: var(--space-3);
-}
-
-.login__preview-meta span {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #f2f4f7;
-  font-size: 12px;
-  color: #344054;
-}
-
-/* Правая часть: мягкий фон, форма — карточка. */
-.login__panel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-6) var(--space-5);
-  background:
-    radial-gradient(circle at 50% 0%, rgba(47, 91, 255, 0.07), transparent 55%),
-    var(--color-subtle);
+.login__wordmark span {
+  font-weight: 400;
+  color: var(--login-text-secondary);
 }
 
 .login__card {
   width: 100%;
-  max-width: 460px;
-  padding: 44px 44px 32px;
-  border: var(--line);
+  padding: 28px;
+  border: 1px solid transparent;
   border-radius: 20px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 24px 56px rgba(16, 24, 40, 0.1);
+  background: var(--login-surface);
+  box-shadow: 0 0 0 1px var(--login-ring);
+  transition: box-shadow 150ms ease-out;
+}
+
+@media (max-width: 400px) {
+  .login__card {
+    padding: 20px;
+  }
+}
+
+.login__card:focus-within {
+  box-shadow: 0 0 0 1px var(--login-ring-hover);
 }
 
 .login__card h1 {
   margin: 0;
-  font-size: 28px;
-  letter-spacing: -0.025em;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--login-text);
 }
 
 .login__subtitle {
-  margin: var(--space-2) 0 var(--space-6);
-  font-size: 15px;
-  color: var(--color-text-muted);
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--login-text-secondary);
 }
 
 .login__field {
@@ -2571,122 +2462,200 @@ mark {
   margin-top: 20px;
 }
 
+.login__subtitle + .login__field {
+  margin-top: 24px;
+}
+
 .login__label {
   display: block;
   margin-bottom: 8px;
-  font-size: var(--font-sm);
-  font-weight: var(--weight-bold);
-  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--login-text-secondary);
 }
 
 .login__input {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 52px;
-  padding: 0 6px 0 16px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 12px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  gap: 10px;
+  min-height: 44px;
+  padding-inline: 12px 4px;
+  border: 1px solid var(--login-border-field);
+  border-radius: 10px;
+  background: var(--login-field);
+  color: var(--login-text-tertiary);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out, color 150ms ease-out;
 }
 
-.login__input:hover {
-  border-color: var(--color-text-muted);
+.login__input > svg {
+  flex-shrink: 0;
 }
 
 .login__input:focus-within {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 4px var(--color-accent-soft);
-  color: var(--color-accent);
+  border-color: var(--login-focus);
+  box-shadow: 0 0 0 3px rgba(123, 150, 255, 0.25);
+  color: var(--login-focus);
 }
 
+.login__input:has(input[aria-invalid="true"]):not(:focus-within) {
+  border-color: #f87171;
+}
+
+/* 16px — iOS Safari не приближает страницу при фокусе. */
 .login__input input {
   flex: 1;
   min-width: 0;
-  height: 100%;
+  height: 42px;
   padding: 0;
   border: none;
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: 16px;
-  color: var(--color-text);
+  font-size: 1rem;
+  color: var(--login-text);
 }
 
 .login__input input::placeholder {
-  color: var(--color-text-muted);
-  opacity: 0.6;
+  color: var(--login-text-tertiary);
 }
 
-/* Автозаполнение Chrome красит фон самого input голубым — внутри рамки
-   поля получалась синяя полоса. Перекрываем фон цветом поля. */
+/* Автозаполнение Chrome красит фон самого input — перекрываем цветом поля. */
 .login__input input:-webkit-autofill,
 .login__input input:-webkit-autofill:hover,
 .login__input input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px var(--color-surface) inset;
-  -webkit-text-fill-color: var(--color-text);
-  caret-color: var(--color-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--login-field) inset;
+  -webkit-text-fill-color: var(--login-text);
+  caret-color: var(--login-text);
   transition: background-color 9999s ease-out 0s;
 }
 
 .login__reveal {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border: none;
-  border-radius: 9px;
+  border-radius: 6px;
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--login-text-tertiary);
   cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 
-.login__reveal:hover {
-  background: var(--color-subtle);
-  color: var(--color-text);
+.login__reveal:focus-visible {
+  outline: 2px solid var(--login-focus);
+  outline-offset: 0;
 }
 
-.login__card .state--error {
-  margin-top: var(--space-4);
+@media (hover: hover) {
+  .login__reveal:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--login-text);
+  }
+}
+
+.login__error {
+  margin-top: 16px;
+}
+
+.login__error .state--error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: 10px;
+  background: #241416;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #ff9b9b;
 }
 
 .login__submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  height: 52px;
-  margin-top: 28px;
-  gap: 10px;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: var(--weight-bold);
-  background: linear-gradient(180deg, #3563ff 0%, #2952e3 100%);
-  border-color: #2952e3;
-  box-shadow: 0 8px 20px rgba(41, 82, 227, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition: transform 0.1s ease, box-shadow 0.15s ease;
+  min-height: 44px;
+  margin-top: 24px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--login-accent);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale 150ms ease-out, background-color 150ms ease-out;
 }
 
-.login__submit:hover {
-  background: linear-gradient(180deg, #2f5bf5 0%, #1f3fc0 100%);
-  box-shadow: 0 10px 24px rgba(41, 82, 227, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+.login__submit:not(:disabled):active {
+  scale: 0.96;
 }
 
-.login__submit:active {
-  transform: translateY(1px);
+.login__submit:focus-visible {
+  outline: 2px solid var(--login-focus);
+  outline-offset: 2px;
 }
 
-@media (max-width: 960px) {
-  .login {
-    grid-template-columns: minmax(0, 1fr);
+.login__submit:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+@media (hover: hover) {
+  .login__submit:not(:disabled):hover {
+    background: var(--login-accent-hover);
   }
+}
 
-  .login__brand {
-    display: none;
+.login__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--login-text-tertiary);
+  text-wrap: pretty;
+}
+
+.login__foot svg {
+  flex-shrink: 0;
+}
+
+/* Вход экрана: знак → форма → подпись, шаг 100 мс. Скрытое состояние —
+   только в from, поэтому без анимации всё остаётся видимым. */
+.login__enter {
+  animation: login-fade-in 300ms ease-out both;
+}
+
+.login__enter:nth-child(2) {
+  animation-delay: 100ms;
+}
+
+.login__enter:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login__enter {
+    animation-name: login-fade-in-up;
   }
+}
 
-  .login__card {
-    padding: var(--space-6) var(--space-5);
+@keyframes login-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes login-fade-in-up {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    filter: blur(4px);
   }
 }
 

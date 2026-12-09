@@ -46,9 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (error || !data) {
       if (response.status === 429) {
-        return { ok: false, error: "Слишком много попыток входа, попробуйте позже" };
+        return { ok: false, error: "Слишком много попыток входа. Подождите несколько минут и попробуйте снова." };
       }
-      return { ok: false, error: "Неверный email или пароль" };
+      return { ok: false, error: "Неверный email или пароль. Проверьте раскладку клавиатуры и Caps Lock." };
     }
     setEmployee(data);
     return { ok: true };
