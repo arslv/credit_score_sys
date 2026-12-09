@@ -449,7 +449,7 @@ export function RulesetsPage() {
   const fileConflict = versionsQuery.data?.file_conflict;
 
   return (
-    <section>
+    <section className="rules-page">
       <PageHeader
         title="Правила и пороги"
         description={

@@ -33,6 +33,13 @@ test("кнопочный режим: слово в группу прописки
   await page.getByRole("button", { name: "Показать YAML" }).click();
   const yamlBox = page.getByLabel("YAML конфига правил");
 
+  // «Список + карточка»: поиск находит группу со словом и открывает её.
+  await page.getByLabel("Группы прописки: поиск").fill("Кизляр");
+  await expect(page.getByRole("status").filter({ hasText: "Есть в 1 группе" })).toBeVisible();
+  await expect(page.getByLabel("Название группы")).toHaveValue("города и районы второй группы");
+  await page.getByLabel("Группы прописки: поиск").fill("");
+
+  await page.getByRole("button", { name: /районы без баллов/ }).click();
   const add = page.getByLabel("районы без баллов: места: добавить");
   await add.fill("тестовый район");
   await add.press("Enter");
@@ -40,6 +47,15 @@ test("кнопочный режим: слово в группу прописки
   await expect(yamlBox).toHaveValue(/- тестовый район/);
   await page.getByRole("button", { name: "Убрать «тестовый район»" }).click();
   await expect(yamlBox).not.toHaveValue(/тестовый район/);
+
+  // Переключатель срабатывает только от нажатия на сам ползунок.
+  const guarantor = page.getByRole("switch", { name: "районы без баллов: нужен поручитель" });
+  await expect(guarantor).not.toBeChecked();
+  await page.locator(".re-ld__switch .rf-switch__text").click();
+  await expect(guarantor).not.toBeChecked();
+  await guarantor.click();
+  await expect(guarantor).toBeChecked();
+  await guarantor.click();
 
   await page.getByRole("tab", { name: "Стоп-факторы" }).click();
   await page.getByRole("button", { name: "Опустить «Клиент в перечне Росфинмониторинга» ниже" }).click();

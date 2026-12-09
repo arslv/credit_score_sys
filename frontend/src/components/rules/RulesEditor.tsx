@@ -14,9 +14,11 @@ import {
   NumberRow,
   TagList,
   TextInput,
+  Switch,
   ToggleRow,
   type NumberSpec,
 } from "./fields";
+import { ListDetail } from "./ListDetail";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- конфиг правил приходит
    из YAML как есть; форма его проверяет схема на бэкенде при симуляции. */
@@ -93,6 +95,44 @@ const RANGE_BOUNDS: Record<string, string> = {
   middle: "середину",
   upper: "верхнюю — осторожнее",
 };
+
+function formatPoints(points: unknown): string {
+  const n = Number(points);
+  if (!Number.isFinite(n)) return "—";
+  return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0";
+}
+
+/** Карточка выбранной группы справа в «список + карточка». */
+function DetailCard({
+  n,
+  kind,
+  title,
+  titleLabel,
+  onTitle,
+  points,
+  children,
+}: {
+  n: number;
+  kind: string;
+  title: string;
+  titleLabel: string;
+  onTitle: (v: string) => void;
+  points: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="re-ld__card">
+      <p className="re-ld__label">
+        {kind} {n}
+      </p>
+      <div className="re-ld__head">
+        <TextInput label={titleLabel} value={title} className="re-ld__name" multiline onCommit={onTitle} />
+        <span className="re-ld__pts">{points}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 /** Цвет плитки по баллам: много — зелёный, немного — синий, ноль — серый, минус — красный. */
 function pointsTone(points: unknown): string {
@@ -275,10 +315,17 @@ function DecisionSection({ config, edit }: SectionProps) {
 }
 
 // Выключенные строки (enabled: false) не действуют и в карточках не
-// показываются — так сейчас лежит условие по ликвидности товара (решение
-// владельца 09.12.2026: пока не влияет, продумаем позже). Включает разработчик в YAML.
+// показываются. Ликвидность товара не показываем вовсе, даже включённую
+// (решение владельца 09.12.2026: вернёмся к ней позже).
+const HIDDEN_WHEN = new Set(["goods_liquidity"]);
+
 function visibleMatrix(matrix: Config[]): { entry: Config; index: number }[] {
-  return matrix.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry?.enabled !== false);
+  return matrix
+    .map((entry, index) => ({ entry, index }))
+    .filter(
+      ({ entry }) =>
+        entry?.enabled !== false && !Object.keys(entry?.when ?? {}).some((key) => HIDDEN_WHEN.has(key)),
+    );
 }
 
 function MatrixCard({
@@ -776,97 +823,119 @@ function RatingSection({ config, edit }: SectionProps) {
         title="Работа"
         intro="Слово совпадает с началом слова в месте работы или должности: «учител» найдёт «учитель» и «учительница». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Считается первая подошедшая категория сверху."
       >
-        <ol className="re-tiles">
-          {asList(r.work_categories).map((cat, i) => (
-            <li key={cat.id ?? i} className={`re-tile ${pointsTone(cat.points)}`}>
-              <div className="re-tile__head">
-                <span className="re-tile__n" aria-hidden>
-                  {i + 1}
-                </span>
-                <TextInput
-                  label="Название категории"
-                  value={String(cat.label ?? "")}
-                  className="re-tile__title"
-                  multiline
-                  onCommit={(v) => set((x) => void (x.work_categories[i].label = v))}
-                />
-                <span className="re-tile__pts">
+        <ListDetail
+          label="Категории работы"
+          wordForms={["слово", "слова", "слов"]}
+          searchPlaceholder="Найти слово, например: учител"
+          items={asList(r.work_categories).map((cat) => ({
+            title: String(cat.label ?? ""),
+            value: <span className="pts">{formatPoints(cat.points)}</span>,
+            tone: pointsTone(cat.points),
+            words: asList(cat.keywords).map(String),
+          }))}
+          renderDetail={(i, query) => {
+            const cat = asList(r.work_categories)[i]!;
+            return (
+              <DetailCard
+                key={i}
+                n={i + 1}
+                kind="Категория"
+                title={String(cat.label ?? "")}
+                titleLabel="Название категории"
+                onTitle={(v) => set((x) => void (x.work_categories[i].label = v))}
+                points={
                   <NumberInput
                     label={`${cat.label}: баллы`}
                     value={cat.points}
                     spec={POINTS}
-                    width={110}
+                    width={120}
                     onCommit={(v) => set((x) => void (x.work_categories[i].points = v))}
                   />
-                </span>
-              </div>
-              <TagList
-                label={`${cat.label}: слова`}
-                values={asList(cat.keywords).map(String)}
-                onChange={(next) => set((x) => void (x.work_categories[i].keywords = next))}
-              />
-              {asList(cat.employment_types).length > 0 && (
-                <p className="re-tile__note">
-                  И тип занятости: {asList(cat.employment_types).map((t) => employmentLabel(t).toLowerCase()).join(", ")}
-                </p>
-              )}
-            </li>
-          ))}
-        </ol>
+                }
+              >
+                <p className="re-ld__label">Слова</p>
+                <TagList
+                  label={`${cat.label}: слова`}
+                  values={asList(cat.keywords).map(String)}
+                  highlight={query}
+                  onChange={(next) => set((x) => void (x.work_categories[i].keywords = next))}
+                />
+                {asList(cat.employment_types).length > 0 && (
+                  <p className="re-tile__note">
+                    И тип занятости: {asList(cat.employment_types).map((t) => employmentLabel(t).toLowerCase()).join(", ")}
+                  </p>
+                )}
+              </DetailCard>
+            );
+          }}
+        />
       </Group>
 
       <Group
         title="Прописка"
         intro="Место ищется в адресе прописки целым словом: «кизляр» не найдёт «кизлярский». Пишите только название, без «район», «р-н», «г.». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Считается первая подошедшая группа сверху."
       >
-        <ol className="re-tiles">
-          {asList(r.registration_groups).map((group, i) => (
-            <li key={i} className={`re-tile ${group.refused ? "re-tone--neg" : pointsTone(group.points ?? 0)}`}>
-              <div className="re-tile__head">
-                <span className="re-tile__n" aria-hidden>
-                  {i + 1}
-                </span>
-                <TextInput
-                  label="Название группы"
-                  value={String(group.label ?? "")}
-                  className="re-tile__title"
-                  multiline
-                  onCommit={(v) => set((x) => void (x.registration_groups[i].label = v))}
-                />
-                {group.refused ? (
-                  <span className="re-badge re-badge--danger">отказ</span>
-                ) : (
-                  <span className="re-tile__pts">
+        <ListDetail
+          label="Группы прописки"
+          wordForms={["место", "места", "мест"]}
+          searchPlaceholder="Найти место, например: кизляр"
+          items={asList(r.registration_groups).map((group) => ({
+            title: String(group.label ?? ""),
+            value: group.refused ? (
+              <span className="re-badge re-badge--danger">отказ</span>
+            ) : (
+              <span className="pts">{formatPoints(group.points ?? 0)}</span>
+            ),
+            tone: group.refused ? "re-tone--neg" : pointsTone(group.points ?? 0),
+            words: asList(group.places).map(String),
+          }))}
+          renderDetail={(i, query) => {
+            const group = asList(r.registration_groups)[i]!;
+            return (
+              <DetailCard
+                key={i}
+                n={i + 1}
+                kind="Группа"
+                title={String(group.label ?? "")}
+                titleLabel="Название группы"
+                onTitle={(v) => set((x) => void (x.registration_groups[i].label = v))}
+                points={
+                  group.refused ? (
+                    <span className="re-badge re-badge--danger">отказ</span>
+                  ) : (
                     <NumberInput
                       label={`${group.label}: баллы`}
                       value={group.points ?? 0}
                       spec={POINTS}
-                      width={110}
+                      width={120}
                       onCommit={(v) => set((x) => void (x.registration_groups[i].points = v))}
                     />
-                  </span>
+                  )
+                }
+              >
+                {!group.refused && (
+                  <div className="re-ld__switch">
+                    <span>Нужен поручитель</span>
+                    <Switch
+                      label={`${group.label}: нужен поручитель`}
+                      checked={Boolean(group.requires_guarantor)}
+                      onChange={(v) => set((x) => void (x.registration_groups[i].requires_guarantor = v))}
+                    />
+                  </div>
                 )}
-              </div>
-              <TagList
-                label={`${group.label}: места`}
-                required
-                placeholder="Добавить место"
-                values={asList(group.places).map(String)}
-                onChange={(next) => set((x) => void (x.registration_groups[i].places = next))}
-              />
-              {!group.refused && (
-                <label className="re-check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(group.requires_guarantor)}
-                    onChange={(e) => set((x) => void (x.registration_groups[i].requires_guarantor = e.target.checked))}
-                  />
-                  Нужен поручитель
-                </label>
-              )}
-            </li>
-          ))}
-        </ol>
+                <p className="re-ld__label">Места</p>
+                <TagList
+                  label={`${group.label}: места`}
+                  required
+                  placeholder="Добавить место"
+                  values={asList(group.places).map(String)}
+                  highlight={query}
+                  onChange={(next) => set((x) => void (x.registration_groups[i].places = next))}
+                />
+              </DetailCard>
+            );
+          }}
+        />
       </Group>
     </>
   );

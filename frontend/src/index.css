@@ -1736,9 +1736,15 @@ mark {
    «название и подсказка — значение с единицей», справа липкая колонка с тремя
    шагами публикации и результатом симуляции. Ниже — экспертный режим: YAML и
    справочник полей рядом. */
+/* Правила — широкая страница: редактору нужно место, справа на больших
+   экранах оставалась пустота (замечание владельца 09.12.2026). */
+.app-main-v2:has(.rules-page) {
+  max-width: calc(1680px + 2 * var(--page-pad-x));
+}
+
 .rules-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
   gap: var(--space-5);
   align-items: start;
 }
@@ -1849,6 +1855,13 @@ mark {
   align-items: center;
   padding: var(--space-2) 0;
   border-top: var(--line);
+}
+
+/* На широком экране поле не уезжает далеко от своей подписи. */
+.re-group > .rf-row,
+.re-rules,
+.re-table-wrap {
+  max-width: 880px;
 }
 
 .re-group__title + .rf-row,
@@ -1966,17 +1979,23 @@ mark {
 /* Переключатель: настоящий checkbox поверх дорожки — клавиатура и диктор как
    у обычного флажка. */
 .rf-switch {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.rf-switch input {
+/* Нажимается только сам ползунок, подпись «Да/Нет» — просто текст. */
+.rf-switch__control {
+  position: relative;
+  display: inline-flex;
+}
+
+.rf-switch__control input {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
   margin: 0;
   opacity: 0;
   cursor: pointer;
@@ -2432,83 +2451,235 @@ mark {
   border-top: 1px dashed color-mix(in srgb, var(--color-accent) 25%, transparent);
 }
 
-/* Плитки категорий работы и групп прописки: цветная полоска слева — много
-   баллов или мало, номер — порядок проверки. */
-.re-tiles {
+.re-tone--hi { --tone: var(--status-ok); }
+.re-tone--mid { --tone: var(--color-accent); }
+.re-tone--zero { --tone: var(--color-text-muted); }
+.re-tone--neg { --tone: var(--status-bad); }
+
+/* «Список + карточка» для работы и прописки (09.12.2026): слева все группы
+   колонкой, справа выбранная целиком; сверху поиск по словам. */
+.re-ld {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: var(--space-3);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
+  margin-top: var(--space-3);
 }
 
-.re-tile {
-  position: relative;
+.re-ld__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.re-ld__search input {
+  width: min(100%, 340px);
+  height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.re-ld__search input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.re-ld__found {
+  font-size: var(--font-sm);
+  color: var(--color-text-muted);
+}
+
+.re-ld__body {
   display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: var(--space-3) 14px 14px 18px;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.re-ld__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-bg);
 }
 
-.re-tile::before {
+.re-ld__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, opacity 150ms ease-out;
+}
+
+.re-ld__item::before {
   content: "";
   position: absolute;
-  top: var(--space-3);
-  bottom: var(--space-3);
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone);
+}
+
+@media (hover: hover) {
+  .re-ld__item:hover {
+    background: var(--color-subtle);
+  }
+}
+
+.re-ld__item[aria-current="true"] {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.re-ld__item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.re-ld__item--dim {
+  opacity: 0.45;
+}
+
+.re-ld__n {
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.re-ld__text {
+  display: grid;
+  min-width: 0;
+}
+
+.re-ld__title {
+  font-size: var(--font-sm);
+  font-weight: var(--weight-medium);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.re-ld__meta {
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.re-ld__value .pts {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+}
+
+.re-ld__detail {
+  position: relative;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.re-ld__detail::before {
+  content: "";
+  position: absolute;
+  top: var(--space-4);
+  bottom: var(--space-4);
   left: -1px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--tone);
 }
 
-.re-tone--hi { --tone: var(--status-ok); }
-.re-tone--mid { --tone: var(--color-accent); }
-.re-tone--zero { --tone: var(--color-text-muted); }
-.re-tone--neg { --tone: var(--status-bad); }
-
-.re-tile__head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+.re-ld__card {
+  display: grid;
+  gap: var(--space-3);
 }
 
-.re-tile__n {
-  flex-shrink: 0;
-  min-width: 14px;
-  padding-top: 8px;
-  font-size: var(--font-xs);
-  font-variant-numeric: tabular-nums;
+.re-ld__label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--color-text-muted);
 }
 
-.re-tile__head > .rf-num-wrap:has(.re-tile__title) {
+.re-ld__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.re-ld__head > .rf-num-wrap:has(.re-ld__name) {
   flex: 1;
   min-width: 0;
   justify-items: stretch;
 }
 
-/* Название правится на месте: выглядит как заголовок, рамка — при наведении и фокусе. */
-.re-tile__title {
+/* Название — как заголовок, рамка при наведении и в фокусе. */
+.re-ld__name {
   width: 100%;
+  margin-left: -7px;
   padding: 6px;
-  line-height: 1.4;
   border-color: transparent;
   background: transparent;
+  font-size: var(--font-lg);
   font-weight: var(--weight-bold);
+  line-height: 1.35;
 }
 
 @media (hover: hover) {
-  .re-tile__title:hover {
+  .re-ld__name:hover {
     border-color: var(--color-border);
   }
 }
 
-.re-tile__pts .rf-num input {
+.re-ld__pts .rf-num input {
   color: var(--tone);
+}
+
+.re-ld__switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--line);
+  border-bottom: var(--line);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-medium);
+}
+
+.rf-tag--hit {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+@media (max-width: 900px) {
+  .re-ld__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .re-tile__note {

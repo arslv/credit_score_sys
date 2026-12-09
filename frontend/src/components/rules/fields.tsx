@@ -70,6 +70,44 @@ function checkNumber(text: string, spec: NumberSpec): { value: number | null; er
   return { value: n, error: null };
 }
 
+/**
+ * Переключатель: срабатывает только от нажатия на сам ползунок (замечание
+ * владельца 09.12.2026: раньше переключало и нажатие на подпись «Да»).
+ */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  labelledBy,
+  describedBy,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: string;
+  labelledBy?: string;
+  describedBy?: string;
+}) {
+  return (
+    <span className="rf-switch">
+      <span className="rf-switch__control">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={checked}
+          aria-label={label}
+          aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <span className="rf-switch__track" aria-hidden="true" />
+      </span>
+      <span className="rf-switch__text" aria-hidden="true">
+        {checked ? "Да" : "Нет"}
+      </span>
+    </span>
+  );
+}
+
 /** Поле числа с единицей. Пустое или неверное значение не попадает в конфиг. */
 export function NumberInput({
   value,
@@ -201,14 +239,14 @@ export function ToggleRow({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
-  const id = useId();
+  const labelId = useId();
   const hintId = useId();
   return (
     <div className="rf-row rf-row--toggle">
       <div className="rf-row__text">
-        <label htmlFor={id} className="rf-row__label">
+        <span id={labelId} className="rf-row__label">
           {label}
-        </label>
+        </span>
         {hint && (
           <span id={hintId} className="rf-row__hint">
             {hint}
@@ -216,20 +254,12 @@ export function ToggleRow({
         )}
       </div>
       <div className="rf-row__control">
-        <span className="rf-switch">
-          <input
-            id={id}
-            type="checkbox"
-            role="switch"
-            checked={checked}
-            aria-describedby={hint ? hintId : undefined}
-            onChange={(e) => onChange(e.target.checked)}
-          />
-          <span className="rf-switch__track" aria-hidden="true" />
-          <span className="rf-switch__text" aria-hidden="true">
-            {checked ? "Да" : "Нет"}
-          </span>
-        </span>
+        <Switch
+          checked={checked}
+          onChange={onChange}
+          labelledBy={labelId}
+          describedBy={hint ? hintId : undefined}
+        />
       </div>
     </div>
   );
@@ -327,6 +357,7 @@ export function TagList({
   label,
   required = false,
   placeholder = "Добавить слово",
+  highlight = "",
 }: {
   values: string[];
   onChange: (values: string[]) => void;
@@ -335,8 +366,11 @@ export function TagList({
   /** Список не может быть пустым (схема правил). */
   required?: boolean;
   placeholder?: string;
+  /** Что ищут — подходящие метки подсвечиваются. */
+  highlight?: string;
 }) {
   const [draft, setDraft] = useState("");
+  const highlightKey = matchKey(highlight);
   const [note, setNote] = useState<string | null>(null);
   const noteId = useId();
 
@@ -384,7 +418,10 @@ export function TagList({
         {values.map((word) => {
           const last = required && values.length === 1;
           return (
-            <li key={word} className="rf-tag">
+            <li
+              key={word}
+              className={highlightKey && matchKey(word).includes(highlightKey) ? "rf-tag rf-tag--hit" : "rf-tag"}
+            >
               <span>{word}</span>
               <button
                 type="button"
