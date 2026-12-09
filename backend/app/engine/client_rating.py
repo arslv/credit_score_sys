@@ -30,6 +30,10 @@ class RatingItem:
     # Границы критерия по конфигу — сколько он может дать в лучшем и худшем случае.
     min_points: int = 0
     max_points: int = 0
+    # Данные есть, но в правилах их нет (место работы не подошло ни под одну
+    # категорию, район — ни под одну группу): карточка предлагает дописать
+    # правила (решение владельца 09.12.2026).
+    missing_in_rules: bool = False
 
 
 @dataclass
@@ -183,7 +187,9 @@ def compute_client_rating(
         if category is not None:
             items.append(RatingItem("work", "Работа", work_text or None, category.label, category.points))
         elif work_text:
-            items.append(RatingItem("work", "Работа", work_text, "нет в списке категорий", 0))
+            items.append(
+                RatingItem("work", "Работа", work_text, "нет в списке категорий", 0, missing_in_rules=True)
+            )
         else:
             items.append(RatingItem("work", "Работа", None, "место работы не указано", None))
 
@@ -197,7 +203,12 @@ def compute_client_rating(
             None,
         )
         if group is None:
-            items.append(RatingItem("registration", "Прописка", registration_address, "нет в списке районов", None))
+            items.append(
+                RatingItem(
+                    "registration", "Прописка", registration_address, "нет в списке районов", None,
+                    missing_in_rules=True,
+                )
+            )
         else:
             place = next(p for p in group.places if _contains_phrase(words, p, prefix=False))
             items.append(RatingItem("registration", "Прописка", place.capitalize(), group.label, group.points))

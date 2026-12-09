@@ -5,7 +5,7 @@
 // или адрес — видно, какая группа сработает. Сверху — поиск по словам.
 // Плитки в две колонки на длинных списках мест читались плохо: метки
 // переносились в узкие столбцы, группы было не сравнить.
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { matchKey, useReportInvalid } from "./fields";
 
 export type ListDetailItem = {
@@ -54,6 +54,7 @@ export function ListDetail({
   testLabel,
   testPlaceholder,
   noMatch,
+  initialSample,
   onAdd,
   onRemove,
   onMove,
@@ -77,6 +78,8 @@ export function ListDetail({
   testPlaceholder: string;
   /** Что получит клиент, если ни одна группа не подошла. */
   noMatch: string;
+  /** Пришли из карточки заявки («Нет в правилах») — текст в «Проверку». */
+  initialSample?: string;
   onAdd: () => void;
   onRemove: (index: number) => void;
   onMove: (index: number, delta: -1 | 1) => void;
@@ -85,7 +88,9 @@ export function ListDetail({
 }) {
   const [selected, setSelected] = useState(0);
   const [query, setQuery] = useState("");
-  const [sample, setSample] = useState("");
+  const [sample, setSample] = useState(initialSample ?? "");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const testRef = useRef<HTMLDivElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const listId = useId();
   const key = matchKey(query);
@@ -105,6 +110,13 @@ export function ListDetail({
   }, [key]);
 
   useEffect(() => setConfirmRemove(false), [current, items.length]);
+
+  // Из карточки: показываем раздел и подсвечиваем «Проверку».
+  useEffect(() => {
+    if (!initialSample) return;
+    rootRef.current?.closest(".re-group")?.scrollIntoView({ block: "start" });
+    testRef.current?.classList.add("re-ld__test--from-card");
+  }, [initialSample]);
 
   // Проверка: первая подошедшая группа сверху, как на сервере.
   let tested: { index: number; word: string } | null = null;
@@ -156,7 +168,7 @@ export function ListDetail({
   const item = items[current]!;
 
   return (
-    <div className="re-ld">
+    <div className="re-ld" ref={rootRef}>
       <div className="re-ld__search">
         <input
           type="search"
@@ -258,7 +270,7 @@ export function ListDetail({
             </div>
           </div>
 
-          <div className="re-ld__test">
+          <div className="re-ld__test" ref={testRef}>
             <p className="re-ld__label">Проверка</p>
             <input
               type="text"

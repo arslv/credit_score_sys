@@ -659,7 +659,7 @@ export function ApplicationDetailPage() {
       {/* Место под ответ ИИ по заявке — модуль в разработке (решение владельца 16.11.2026). */}
       <AiAnalysis />
 
-      {app.client_rating && <ClientRatingPanel rating={app.client_rating} />}
+      {app.client_rating && <ClientRatingPanel rating={app.client_rating} canEditRules={employee?.role === "admin"} />}
 
       {/* Всё вспомогательное — ниже и свёрнуто: открывают, когда нужно. */}
       <div className="more">

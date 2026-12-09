@@ -4827,6 +4827,11 @@
           "max_points": {
             "type": "integer",
             "title": "Max Points"
+          },
+          "missing_in_rules": {
+            "type": "boolean",
+            "title": "Missing In Rules",
+            "default": false
           }
         },
         "type": "object",

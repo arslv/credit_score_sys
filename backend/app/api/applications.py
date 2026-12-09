@@ -988,6 +988,9 @@ class ClientRatingItemOut(BaseModel):
     # T23: границы критерия по правилам — «+100 из 100».
     min_points: int
     max_points: int
+    # Место работы / район есть, но в правилах не нашлись — карточка
+    # предлагает дописать правила (09.12.2026).
+    missing_in_rules: bool = False
 
 
 class GuarantorReasonOut(BaseModel):
@@ -1271,6 +1274,7 @@ async def _client_rating(session: AsyncSession, application: Application, *, ful
             ClientRatingItemOut(
                 criterion=i.criterion, title=i.title, value=i.value if full_pii else None,
                 label=i.label, points=i.points, min_points=i.min_points, max_points=i.max_points,
+                missing_in_rules=i.missing_in_rules,
             )
             for i in rating.items
         ],

@@ -5,7 +5,8 @@
 // страницы). Редактор правит тот же объект конфига, что и YAML: любое
 // изменение здесь сразу видно в тексте, и наоборот.
 import { useCallback, useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
+import type { RatingCheckState } from "../ClientRating";
 import { employmentLabel, reasonCodeLabel } from "../../lib/labels";
 import {
   FieldRow,
@@ -698,6 +699,9 @@ function ManualSection({ config, edit }: SectionProps) {
 
 function RatingSection({ config, edit }: SectionProps) {
   const r = config?.client_rating;
+  // «Нет в правилах» → «Добавить» в карточке заявки: место работы или адрес
+  // приходят сюда и сразу стоят в «Проверке» нужного раздела.
+  const fromCard = (useLocation().state as RatingCheckState | null)?.ratingCheck;
   const relations: Record<string, string> = r?.contact_relations ?? {};
   const relationList = useCallback(
     (codes: unknown) =>
@@ -838,7 +842,8 @@ function RatingSection({ config, edit }: SectionProps) {
           prefixMatch
           testLabel="Проверка: место работы или должность"
           testPlaceholder="Место работы или должность, как в анкете"
-          noMatch="Ни одна категория не подошла: 0 баллов, в карточке будет «нет в списке категорий»."
+          noMatch="Ни одна категория не подошла: 0 баллов. Выберите категорию слева и добавьте в неё слово."
+          initialSample={fromCard?.criterion === "work" ? fromCard.text : undefined}
           onAdd={() =>
             set((x) => {
               const list = (x.work_categories ??= []);
@@ -909,7 +914,8 @@ function RatingSection({ config, edit }: SectionProps) {
           prefixMatch={false}
           testLabel="Проверка: адрес прописки"
           testPlaceholder="Адрес прописки, как в паспорте"
-          noMatch="Ни одна группа не подошла: баллов за прописку нет, в карточке будет «нет в списке районов»."
+          noMatch="Ни одна группа не подошла: баллов за прописку нет. Выберите группу слева и добавьте в неё место."
+          initialSample={fromCard?.criterion === "registration" ? fromCard.text : undefined}
           onAdd={() =>
             set((x) => void (x.registration_groups ??= []).push({ label: "Новая группа", points: 0, places: [] }))
           }

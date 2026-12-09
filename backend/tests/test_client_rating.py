@@ -123,6 +123,30 @@ def test_work_categories(config, employer, position, employment_type, points):
     assert _points(_rate(config, stage_b=stage_b), "work") == points
 
 
+def _item(rating, criterion):
+    return next(i for i in rating.items if i.criterion == criterion)
+
+
+def test_missing_in_rules_marks_unknown_work_and_place_only(config):
+    """Место работы / район есть, а в правилах нет — карточка предложит
+    дописать правила (09.12.2026). Нет данных или правило нашлось — нет."""
+    unknown = _rate(
+        config, address="г. Москва, ул. Макетная, д. 5",
+        stage_b=_stage_b(employer="ПЕД. колледж", position="педагог"),
+    )
+    assert _item(unknown, "work").points == 0
+    assert _item(unknown, "work").missing_in_rules is True
+    assert _item(unknown, "registration").missing_in_rules is True
+
+    known = _rate(config, stage_b=_stage_b(employer="Школа", position="учитель"))
+    assert _item(known, "work").missing_in_rules is False
+    assert _item(known, "registration").missing_in_rules is False
+
+    empty = _rate(config, address=None, stage_b=_stage_b())
+    assert _item(empty, "work").missing_in_rules is False
+    assert _item(empty, "registration").missing_in_rules is False
+
+
 def test_work_unknown_without_text_is_not_counted(config):
     assert _points(_rate(config, stage_b=_stage_b()), "work") is None
 
@@ -293,6 +317,7 @@ async def test_card_shows_rating_with_values_to_every_role(admin_client, session
     assert rating["total"] == 600
     assert rating["affects_decision"] is False
     assert {i["criterion"]: i["value"] for i in rating["items"]}["registration"] == "Махачкала"
+    assert not any(i["missing_in_rules"] for i in rating["items"])
 
     await create_employee(session_factory, email="rating-viewer@example.com", role="viewer")
     await login(admin_client, "rating-viewer@example.com")

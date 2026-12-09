@@ -1623,6 +1623,11 @@ export interface components {
             min_points: number;
             /** Max Points */
             max_points: number;
+            /**
+             * Missing In Rules
+             * @default false
+             */
+            missing_in_rules: boolean;
         };
         /**
          * ClientRatingOut

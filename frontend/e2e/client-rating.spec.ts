@@ -29,3 +29,44 @@ test("карточка: блок «Рейтинг клиента» с суммо
   await expect(page.getByTestId("next-steps")).toContainText("Поручитель");
   await expect(page.locator("#chk-guarantor")).toContainText("Не указан");
 });
+
+// 09.12.2026: место работы есть, а в правилах его нет — плитка жёлтая,
+// «Добавить →» ведёт в правила, где «Проверка» уже заполнена этим текстом.
+// Ответ карточки подменяем: у сид-заявки работы нет.
+async function withUnknownWork(page: import("@playwright/test").Page, applicationId: string) {
+  await page.route(`**/api/applications/${applicationId}`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const item of body.client_rating.items) {
+      if (item.criterion === "work") Object.assign(item, { value: "ПЕД. колледж, педагог", points: 0, missing_in_rules: true });
+    }
+    await route.fulfill({ response, json: body });
+  });
+}
+
+test("работы нет в правилах: жёлтая плитка и «Добавить →» прямо в правила", async ({ page }) => {
+  const seed = loadSeed();
+  await login(page, seed.admin.email, seed.admin.password);
+  await withUnknownWork(page, seed.application.id);
+  await page.goto(`/applications/${seed.application.id}`);
+
+  const work = page.getByTestId("client-rating").locator(".cr-item", { hasText: "Работа" });
+  await expect(work).toHaveClass(/cr-item--missing/);
+  await expect(work).toContainText("Нет в правилах");
+  await work.getByRole("button", { name: "Работа: добавить в правила" }).click();
+
+  await expect(page).toHaveURL(/\/rulesets\?tab=rating$/);
+  await expect(page.getByLabel("Проверка: место работы или должность")).toHaveValue("ПЕД. колледж, педагог");
+  await expect(page.getByRole("status").filter({ hasText: "Ни одна категория не подошла" })).toBeVisible();
+});
+
+test("работы нет в правилах: наблюдатель видит пометку без кнопки", async ({ page }) => {
+  const seed = loadSeed();
+  await login(page, seed.viewer.email, seed.viewer.password);
+  await withUnknownWork(page, seed.application.id);
+  await page.goto(`/applications/${seed.application.id}`);
+
+  const work = page.getByTestId("client-rating").locator(".cr-item", { hasText: "Работа" });
+  await expect(work).toContainText("добавит администратор");
+  await expect(work.getByRole("button")).toHaveCount(0);
+});

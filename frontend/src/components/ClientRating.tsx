@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { components } from "../api/schema";
 
 type Rating = components["schemas"]["ClientRatingOut"];
@@ -42,8 +43,15 @@ const VISIBLE_ITEMS = 8;
 // учтено. Плитка одна на любой критерий — без шкал и порогов, они у
 // критериев разные; правило начисления — в подсказке при наведении.
 // Плитки — по силе влияния, без данных — в конце.
-export function ClientRatingPanel({ rating }: { rating: Rating }) {
+// Место работы или район есть, а в правилах их нет (09.12.2026) — плитка
+// жёлтая, «Нет в правилах» и кнопка прямо в нужный раздел правил: там
+// «Проверка» уже заполнена этим текстом, остаётся выбрать категорию и
+// добавить слово. Текст передаём в состоянии перехода, не в адресе (ПД).
+export type RatingCheckState = { ratingCheck: { criterion: string; text: string } };
+
+export function ClientRatingPanel({ rating, canEditRules }: { rating: Rating; canEditRules: boolean }) {
   const [showAll, setShowAll] = useState(false);
+  const navigate = useNavigate();
   const ordered = [
     ...rating.items.filter((i) => i.points != null).sort((a, b) => Math.abs(b.points!) - Math.abs(a.points!)),
     ...rating.items.filter((i) => i.points == null),
@@ -68,7 +76,11 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
       <div className="cr__items">
         <ul className="cr__grid">
           {visible.map((item) => (
-            <li key={item.criterion} className={`cr-item cr-item--${tone(item.points)}`} title={item.label}>
+            <li
+              key={item.criterion}
+              className={`cr-item cr-item--${tone(item.points)}${item.missing_in_rules ? " cr-item--missing" : ""}`}
+              title={item.label}
+            >
               <span className="cr-item__title">{item.title}</span>
               <span className="cr-item__points">
                 {item.points == null ? (
@@ -79,7 +91,9 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
                   </>
                 )}
               </span>
-              <span className="cr-item__value">{item.points != null && item.value != null ? readable(item.value) : "—"}</span>
+              <span className="cr-item__value">
+                {(item.points != null || item.missing_in_rules) && item.value != null ? readable(item.value) : "—"}
+              </span>
               {/* Сколько набрано из возможного по критерию — полоской. */}
               <span className="cr-item__bar" aria-hidden="true">
                 {item.points != null && item.max_points > item.min_points && (
@@ -91,6 +105,27 @@ export function ClientRatingPanel({ rating }: { rating: Rating }) {
                   />
                 )}
               </span>
+              {item.missing_in_rules && (
+                <span className="cr-item__missing">
+                  <span>Нет в правилах</span>
+                  {canEditRules && item.value != null ? (
+                    <button
+                      type="button"
+                      className="cr-item__fix"
+                      aria-label={`${item.title}: добавить в правила`}
+                      onClick={() =>
+                        navigate("/rulesets?tab=rating", {
+                          state: { ratingCheck: { criterion: item.criterion, text: item.value! } } satisfies RatingCheckState,
+                        })
+                      }
+                    >
+                      Добавить →
+                    </button>
+                  ) : (
+                    <span className="cr-item__fix-note">добавит администратор</span>
+                  )}
+                </span>
+              )}
             </li>
           ))}
         </ul>

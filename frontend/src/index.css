@@ -2702,6 +2702,13 @@ mark {
   outline-offset: 1px;
 }
 
+/* Пришли из карточки заявки — «Проверка» подсвечена. */
+.re-ld__test--from-card {
+  border-style: solid;
+  border-color: var(--status-gray);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-gray) 18%, transparent);
+}
+
 .re-ld__meta--bad {
   color: var(--status-bad);
 }
@@ -8540,6 +8547,57 @@ mark {
 
 .cr-item--down .cr-item__bar-fill {
   background: var(--status-bad);
+}
+
+/* Место работы или район есть, а в правилах нет (09.12.2026): плитка
+   жёлтая, внизу «Нет в правилах» и кнопка прямо в нужный раздел. */
+.cr-item--missing {
+  grid-template-rows: auto 1fr 4px auto;
+  border-color: color-mix(in srgb, var(--status-gray) 45%, transparent);
+  border-left-color: var(--status-gray);
+  border-style: solid;
+  background: color-mix(in srgb, var(--status-gray) 7%, transparent);
+}
+
+.cr-item__missing {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-medium);
+  color: var(--status-gray);
+}
+
+.cr-item__fix {
+  padding: 2px 8px;
+  border: 1px solid var(--status-gray);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--status-gray);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+@media (hover: hover) {
+  .cr-item__fix:hover {
+    background: var(--status-gray);
+    color: var(--color-surface);
+  }
+}
+
+.cr-item__fix:focus-visible {
+  outline: 2px solid var(--status-gray);
+  outline-offset: 2px;
+}
+
+.cr-item__fix-note {
+  font-weight: var(--weight-normal);
+  color: var(--color-text-muted);
 }
 
 /* Рейтинг клиента: шкала «худший — 0 — лучший» с меткой клиента. */
