@@ -463,6 +463,9 @@ function RowMenu({
           <button type="button" role="menuitem" onClick={() => navigate(`/applications/${id}`)}>
             Открыть заявку
           </button>
+          <button type="button" role="menuitem" onClick={() => navigate(`/applications/${id}#anketa`)}>
+            Анкета
+          </button>
           {canEdit && (
             <button type="button" role="menuitem" onClick={() => navigate(`/applications/${id}/edit`)}>
               Изменить анкету

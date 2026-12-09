@@ -2,25 +2,53 @@ import { test, expect } from "@playwright/test";
 import { loadSeed } from "./fixtures";
 import { login } from "./login";
 
-test("типовые пороги по ПДН: проценты, запятая и точка сохраняются одинаково", async ({ page }) => {
+test("пороги по ПДН: проценты, запятая и точка сохраняются одинаково", async ({ page }) => {
   const seed = loadSeed();
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets");
 
-  const rejectAbove = page.getByLabel("ПДН (заявленный до БКИ и по КИ): отказ выше (%)");
-  const manualAbove = page.getByLabel("ПДН по КИ: ручная проверка выше (%)");
-  await expect(rejectAbove).toHaveValue("60");
+  const yamlBox = page.getByLabel("YAML конфига правил");
+
+  await page.getByRole("tab", { name: "Ручная проверка" }).click();
+  const manualAbove = page.getByLabel("ПДН по кредитной истории выше");
   await expect(manualAbove).toHaveValue("55");
-
-  const yamlBox = page.locator("textarea");
-
   // Запятая (ваше замечание) — браузер в русской локали показывает/принимает
   // дробные через запятую, Number("0,75") — NaN без нормализации.
   await manualAbove.fill("62,5");
   await expect(yamlBox).toHaveValue(/value: 0\.625/);
 
+  await page.getByRole("tab", { name: "Лимиты и ПДН" }).click();
+  const rejectAbove = page.getByLabel("ПДН (заявленный до БКИ и по КИ): отказ выше");
+  await expect(rejectAbove).toHaveValue("60");
   await rejectAbove.fill("58");
   await expect(yamlBox).toHaveValue(/pti_max: 0\.58/);
+});
+
+// Кнопочный режим (09.12.2026): слова-метки, порядок стоп-факторов, ошибка ввода.
+test("кнопочный режим: слово в группу прописки, порядок стоп-факторов, неверное число", async ({ page }) => {
+  const seed = loadSeed();
+  await login(page, seed.admin.email, seed.admin.password);
+  await page.goto("/rulesets?tab=rating");
+  const yamlBox = page.getByLabel("YAML конфига правил");
+
+  const add = page.getByLabel("районы без баллов: места: добавить");
+  await add.fill("тестовый район");
+  await add.press("Enter");
+  await expect(page.getByRole("button", { name: "Убрать «тестовый район»" })).toBeVisible();
+  await expect(yamlBox).toHaveValue(/- тестовый район/);
+  await page.getByRole("button", { name: "Убрать «тестовый район»" }).click();
+  await expect(yamlBox).not.toHaveValue(/тестовый район/);
+
+  await page.getByRole("tab", { name: "Стоп-факторы" }).click();
+  await page.getByRole("button", { name: "Опустить «Клиент в перечне Росфинмониторинга» ниже" }).click();
+  await expect(yamlBox).toHaveValue(/hard_stops:\n {2}- id: blacklist/);
+
+  await page.getByRole("textbox", { name: "Возраст клиента меньше", exact: true }).fill("abc");
+  await expect(page.getByText("Введите число")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Проверить на истории" })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Возраст клиента меньше", exact: true }).fill("22");
+  await expect(page.getByRole("button", { name: "Проверить на истории" })).toBeEnabled();
+  await expect(yamlBox).toHaveValue(/value: 22/);
 });
 
 // T23: ролей три — правила меняет admin; оператор сюда не допускается.
@@ -42,7 +70,7 @@ test("справочник полей YAML: поиск находит призн
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets");
 
-  await page.getByText("Экспертный режим — YAML напрямую").click();
+  await page.getByText("Для разработчиков — правила текстом (YAML)").click();
   const reference = page.getByRole("complementary", { name: "Справочник полей" });
   await reference.getByLabel("Поиск по справочнику полей").fill("просрочк");
   await expect(reference.getByText("features.bki_max_overdue_6mo / 12mo / 24mo")).toBeVisible();
@@ -55,7 +83,7 @@ test("справочник полей: клик по полю выделяет �
   await login(page, seed.admin.email, seed.admin.password);
   await page.goto("/rulesets");
 
-  await page.getByText("Экспертный режим — YAML напрямую").click();
+  await page.getByText("Для разработчиков — правила текстом (YAML)").click();
   const reference = page.getByRole("complementary", { name: "Справочник полей" });
   await reference.getByLabel("Поиск по справочнику полей").fill("cache_days");
   await reference.getByRole("button", { name: /bki\.cache_days/ }).click();

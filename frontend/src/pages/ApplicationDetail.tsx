@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
@@ -70,6 +70,8 @@ export function ApplicationDetailPage() {
   // Повтор ИНН идёт в фоне (налоговая отвечает минутами): id прежней строки
   // проверки, пока не появится новая, — значок крутится, карточка опрашивается.
   const [retryWaiting, setRetryWaiting] = useState<Record<string, number>>({});
+  const location = useLocation();
+  const profileRef = useRef<HTMLDetailsElement>(null);
 
   const query = useQuery({
     queryKey: ["application", id],
@@ -133,6 +135,20 @@ export function ApplicationDetailPage() {
     );
     if (Object.keys(still).length !== Object.keys(retryWaiting).length) setRetryWaiting(still);
   }, [query.data, retryWaiting]);
+
+  // «Анкета» в списке заявок ведёт сюда с #anketa — раскрываем раздел и
+  // прокручиваем к нему (09.12.2026).
+  const loaded = Boolean(query.data);
+  useEffect(() => {
+    if (loaded && location.hash === "#anketa") openProfile();
+  }, [loaded, location.hash]);
+
+  function openProfile() {
+    const el = profileRef.current;
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ block: "start" });
+  }
 
   if (query.isLoading) return <LoadingState />;
   if (query.isError || !query.data) {
@@ -534,9 +550,13 @@ export function ApplicationDetailPage() {
 
           {/* «Принять» / «Отказать» — будущая отправка решения в CRM по API.
               Пока недоступны: серые, не нажимаются. */}
-          {canOperateFssp && (
-            <div className="ah__actions">
-              <Link className="btn" to={`/applications/${app.id}/edit`}>
+          <div className="ah__actions">
+            <button type="button" className="btn" onClick={openProfile}>
+              Анкета
+            </button>
+            {canOperateFssp && (
+              <>
+              <Link className="btn" to={`/applications/${app.id}/edit`} state={{ fromCard: true }}>
                 Изменить анкету
               </Link>
               {employee?.role === "admin" && (
@@ -562,8 +582,9 @@ export function ApplicationDetailPage() {
                   Отказать
                 </button>
               </div>
-            </div>
-          )}
+              </>
+            )}
+          </div>
         </div>
 
         <div className="ah__verdict">
@@ -636,7 +657,7 @@ export function ApplicationDetailPage() {
         <h2 className="more__title">Данные заявки</h2>
         {retryMutation.isError && <p role="alert" className="alert">Не удалось повторить проверку.</p>}
 
-        <details className="more__item">
+        <details className="more__item" id="anketa" ref={profileRef}>
           <summary>
             <h2 className="more__name">Анкета клиента</h2>
             <span className="more__hint">паспорт, адрес, работа, доход{app.guarantor_profile ? ", поручитель" : ""}</span>

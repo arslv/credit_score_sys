@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import * as yaml from "js-yaml";
 import { api } from "../api/client";
 import { ErrorState, LoadingState, PageHeader } from "../components/ui";
 import { RulesetReference } from "../components/RulesetReference";
+import { RulesEditor } from "../components/rules/RulesEditor";
 import { formatDateTime, formatPersonName } from "../lib/format";
 import { locateInYaml } from "../lib/yamlLocate";
 import { reasonCodeLabel } from "../lib/labels";
@@ -118,95 +119,8 @@ function ofWord(n: number): string {
   return mod10 === 1 && mod100 !== 11 ? "заявки" : "заявок";
 }
 
-// Типовые пороги — плоские скаляры из ТЗ («Правила и пороги»: форма для
-// типовых порогов + YAML-редактор для остального). Правит только эти поля в
-// уже загруженном YAML напрямую (js-yaml), а не отдельную структуру —
-// текстовый редактор всегда остаётся единственным источником правды перед
-// отправкой на бэкенд. percent: true — значение в YAML хранится как доля
-// (0.6), а в форме показывается и вводится как проценты (60) — ваше замечание
-// про «0,6» и про то, что порог ручной проверки по ПДН нигде не было видно
-// кроме YAML.
-interface QuickField {
-  key: string;
-  label: string;
-  section: "thresholds" | "limits" | "pti";
-  help: string;
-  unit: string;
-  min: number;
-  max: number;
-  percent?: boolean;
-  get: (config: any) => unknown;
-  set: (config: any, value: number) => void;
-}
-
-function findRule(config: any, ruleId: string): any {
-  return (config?.soft_rules ?? []).find((r: any) => r?.id === ruleId);
-}
-
-// Поля формы «Скоринг». Подписи и подсказки — здесь, а не в YAML: риск-менеджер
-// видит, что именно регулирует каждый порог. Границы — только ввод (не
-// бизнес-правило): значения вне диапазона не уйдут в публикацию. Инварианты
-// между полями (отказ ниже одобрения) проверяются отдельно ниже по тексту.
-const QUICK_FIELDS: QuickField[] = [
-  {
-    key: "auto_approve_above", label: "Автоодобрение выше", section: "thresholds", unit: "балл",
-    help: "С этого балла — одобрение (если нет стоп-факторов и ФССП пройдена). Для особых случаев — свои пороги в матрице.",
-    min: 0, max: 999,
-    get: (c) => c?.score_thresholds?.auto_approve_above, set: (c, v) => { c.score_thresholds.auto_approve_above = v; },
-  },
-  {
-    key: "auto_reject_below", label: "Автоотказ ниже", section: "thresholds", unit: "балл",
-    help: "Ниже — автоотказ. Между двумя порогами — серая зона, решает оператор.",
-    min: 0, max: 999,
-    get: (c) => c?.score_thresholds?.auto_reject_below, set: (c, v) => { c.score_thresholds.auto_reject_below = v; },
-  },
-  {
-    key: "amount_min", label: "Мин. сумма", section: "limits", unit: "₽",
-    help: "Сумма рассрочки: цена минус первый взнос.",
-    min: 0, max: 100_000_000,
-    get: (c) => c?.limits?.amount_min, set: (c, v) => { c.limits.amount_min = v; },
-  },
-  {
-    key: "amount_max", label: "Макс. сумма", section: "limits", unit: "₽",
-    help: "Больше — отказ.",
-    min: 0, max: 100_000_000,
-    get: (c) => c?.limits?.amount_max, set: (c, v) => { c.limits.amount_max = v; },
-  },
-  {
-    key: "term_min", label: "Мин. срок, мес.", section: "limits", unit: "мес.",
-    help: "Короче — отказ.",
-    min: 1, max: 120,
-    get: (c) => c?.limits?.term_min, set: (c, v) => { c.limits.term_min = v; },
-  },
-  {
-    key: "term_max", label: "Макс. срок, мес.", section: "limits", unit: "мес.",
-    help: "Дольше — отказ.",
-    min: 1, max: 120,
-    get: (c) => c?.limits?.term_max, set: (c, v) => { c.limits.term_max = v; },
-  },
-  {
-    key: "pti_max", label: "ПДН (заявленный до БКИ и по КИ): отказ выше", percent: true, section: "pti", unit: "%",
-    help: "Доля дохода на все долги вместе с нашей рассрочкой. Один порог и для слов клиента, и для КИ.",
-    min: 0, max: 100,
-    get: (c) => c?.limits?.pti_max, set: (c, v) => { c.limits.pti_max = v; },
-  },
-  {
-    key: "pti_high", label: "ПДН по КИ: ручная проверка выше", percent: true, section: "pti", unit: "%",
-    help: "Выше — серая зона (но не выше порога отказа).",
-    min: 0, max: 100,
-    get: (c) => findRule(c, "pti_high")?.value,
-    set: (c, v) => { const r = findRule(c, "pti_high"); if (r) r.value = v; },
-  },
-];
-
 // История версий: сразу видно последние, остальные — по кнопке.
 const VERSIONS_SHOWN = 6;
-
-const SECTION_TITLES: Record<QuickField["section"], string> = {
-  thresholds: "Пороги решения (балл БКИ)",
-  limits: "Лимиты сделки",
-  pti: "Долговая нагрузка (ПДН)",
-};
 
 function OutcomeWithReason({ outcome, reason }: { outcome: string; reason: string | null }) {
   return (
@@ -372,16 +286,6 @@ function SimulationResult({ simulation }: { simulation: SimulateResponse }) {
   );
 }
 
-function validateQuickField(f: QuickField, config: any): string | null {
-  const raw = f.get(config);
-  // В YAML числа иногда лежат строками ("0.6") — принимаем любое число-подобное значение.
-  const numeric = raw == null || raw === "" ? NaN : Number(raw);
-  if (Number.isNaN(numeric)) return "значение не задано";
-  const shown = f.percent ? Math.round(numeric * 1000) / 10 : numeric;
-  if (shown < f.min || shown > f.max) return `допустимо от ${f.min} до ${f.max} ${f.unit}`;
-  return null;
-}
-
 export function RulesetsPage() {
   const queryClient = useQueryClient();
   const [yamlText, setYamlText] = useState("");
@@ -394,6 +298,8 @@ export function RulesetsPage() {
   const [rollbackError, setRollbackError] = useState<string | null>(null);
   const [publishComment, setPublishComment] = useState("");
   const [showAllVersions, setShowAllVersions] = useState(false);
+  // Поля визуального редактора с неверным вводом — пока есть, проверять и публиковать нельзя.
+  const [invalidCount, setInvalidCount] = useState(0);
   const yamlRef = useRef<HTMLTextAreaElement>(null);
 
   // Справочник → место в YAML: выделяем строку и прокручиваем её в верхнюю треть.
@@ -447,31 +353,11 @@ export function RulesetsPage() {
     parseError = e instanceof Error ? e.message : String(e);
   }
 
-  const fieldErrors: Record<string, string | null> = {};
-  for (const f of QUICK_FIELDS) fieldErrors[f.key] = parsed ? validateQuickField(f, parsed) : null;
-  const rejectBelow = parsed?.score_thresholds?.auto_reject_below;
-  const approveAbove = parsed?.score_thresholds?.auto_approve_above;
-  const orderError =
-    typeof rejectBelow === "number" && typeof approveAbove === "number" && rejectBelow >= approveAbove
-      ? "отказ должен быть ниже автоодобрения"
-      : null;
-  const hasInputErrors = !!parseError || !!orderError || Object.values(fieldErrors).some(Boolean);
+  const hasInputErrors = !!parseError || invalidCount > 0;
 
-  function updateQuickField(field: QuickField, raw: string) {
-    if (!parsed || raw === "") return;
-    // Запятая вместо точки (ваше замечание): <input type="number"> в русской
-    // локали браузера показывает и принимает дробные через запятую, но
-    // Number("0,75") — NaN, и правка тихо терялась. Поля теперь type="text" —
-    // сами разбираем ввод, не зависим от того, как конкретный браузер/локаль
-    // решит обработать запятую в number-поле.
-    const normalized = raw.replace(",", ".");
-    const typed = Number(normalized);
-    if (Number.isNaN(typed)) return;
-    const value = field.percent ? typed / 100 : typed;
-    const next = structuredClone(parsed);
-    field.set(next, value);
-    setYamlText(yaml.dump(next, { sortKeys: false }));
-  }
+  // Визуальный редактор правит объект конфига — превращаем его обратно в текст
+  // YAML: текст остаётся единственным, что уходит на проверку и публикацию.
+  const applyConfig = useCallback((next: unknown) => setYamlText(yaml.dump(next, { sortKeys: false })), []);
 
   const simulateMutation = useMutation({
     mutationFn: async () => {
@@ -587,46 +473,18 @@ export function RulesetsPage() {
           симуляции; ниже — экспертный режим: YAML и справочник полей рядом. */}
       <div className="rules-grid">
         <div className="rules-form">
-          {(["thresholds", "limits", "pti"] as const).map((section) => (
-            <section key={section} className="rules-group">
-              <h2 className="rules-group__title">{SECTION_TITLES[section]}</h2>
-              {QUICK_FIELDS.filter((f) => f.section === section).map((f) => {
-                const raw = parsed ? f.get(parsed) : null;
-                const displayed = raw == null ? "" : f.percent ? Math.round(Number(raw) * 1000) / 10 : (raw as number);
-                const err = fieldErrors[f.key];
-                const inputId = `rule-${f.key}`;
-                return (
-                  <div className="rule-row" key={f.key}>
-                    <div className="rule-row__text">
-                      <label htmlFor={inputId} className="rule-row__label">
-                        {f.label}
-                        {f.percent ? " (%)" : ""}
-                      </label>
-                      <span className="rule-row__hint">{f.help}</span>
-                      {err && <span role="alert" className="field-error">{err}</span>}
-                    </div>
-                    <div className={err ? "rule-row__input rule-row__input--error" : "rule-row__input"}>
-                      <input
-                        id={inputId}
-                        type="text"
-                        inputMode="decimal"
-                        value={String(displayed)}
-                        aria-invalid={!!err}
-                        onChange={(e) => updateQuickField(f, e.target.value)}
-                      />
-                      <span className="rule-row__unit">{f.percent ? "%" : f.unit}</span>
-                    </div>
-                  </div>
-                );
-              })}
-              {section === "thresholds" && orderError && (
-                <p role="alert" className="alert">{orderError}</p>
-              )}
-            </section>
-          ))}
-          <p className="rules-more">
-            Остальное — стоп-факторы, матрица особых условий, источники — в экспертном режиме ниже.
-          </p>
+          {parsed && typeof parsed === "object" ? (
+            <RulesEditor config={parsed} onChange={applyConfig} onInvalidChange={setInvalidCount} />
+          ) : (
+            <p role="alert" className="alert">
+              Текст правил не читается — исправьте его в блоке «Для разработчиков» ниже.
+            </p>
+          )}
+          {invalidCount > 0 && (
+            <p role="alert" className="alert rules-invalid">
+              Исправьте поля, подсвеченные красным, — до этого проверить и опубликовать правила нельзя.
+            </p>
+          )}
         </div>
 
         <aside className="rules-publish">
@@ -644,7 +502,7 @@ export function RulesetsPage() {
             {simulateError && <p role="alert" className="alert">{simulateError}</p>}
             {!simulation && (
               <p className="rules-step__hint">
-                Измените пороги и нажмите — увидите, сколько решений поменяется. Без проверки опубликовать нельзя.
+                Измените правила и нажмите — увидите, сколько решений поменяется. Без проверки опубликовать нельзя.
               </p>
             )}
             {simulation && <SimulationResult simulation={simulation} />}
@@ -682,8 +540,8 @@ export function RulesetsPage() {
 
       <details className="rules-expert">
         <summary>
-          Экспертный режим — YAML напрямую
-          <span className="muted"> · все правила конфига и справочник полей</span>
+          Для разработчиков — правила текстом (YAML)
+          <span className="muted"> · новые виды правил, технические настройки, справочник полей</span>
         </summary>
         <div className="rules-expert__body">
           <div className="rules-expert__editor">
@@ -697,8 +555,8 @@ export function RulesetsPage() {
             />
             {parseError && <p role="alert" className="alert">YAML не читается: {parseError}</p>}
             <p className="rules-step__hint">
-              Правки здесь и в полях выше — одно и то же: поля просто меняют этот текст. Проверка на истории и
-              публикация — те же шаги справа вверху.
+              Правки здесь и в разделах выше — одно и то же: разделы просто меняют этот текст. Проверка на истории
+              и публикация — те же шаги справа вверху.
             </p>
           </div>
           <RulesetReference onLocate={locateInEditor} />

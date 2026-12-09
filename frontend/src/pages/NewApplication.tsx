@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { BackLink } from "../components/ui";
@@ -241,6 +241,12 @@ export function NewApplicationPage() {
   const { id: editId } = useParams<{ id: string }>();
   const { employee } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Пришли из карточки («Изменить анкету») — «Назад» и «Сохранить» возвращают
+  // на ту же запись истории, а не добавляют новую: иначе второе «Назад» в
+  // карточке снова открывало анкету, а не список (09.12.2026).
+  const fromCard = Boolean((location.state as { fromCard?: boolean } | null)?.fromCard);
+  const hasHistory = location.key !== "default";
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [photoMain, setPhotoMain] = useState<File | null>(null);
@@ -370,7 +376,8 @@ export function NewApplicationPage() {
       }
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
       if (editId) void queryClient.invalidateQueries({ queryKey: ["application", editId] });
-      navigate(`/applications/${(result as { id: string }).id}`);
+      if (editId && fromCard) navigate(-1);
+      else navigate(`/applications/${(result as { id: string }).id}`, { replace: true });
     } catch {
       setError("Нет связи с сервером — попробуйте ещё раз");
     } finally {
@@ -380,7 +387,11 @@ export function NewApplicationPage() {
 
   return (
     <form className="na" onSubmit={submit}>
-      <BackLink to={editId ? `/applications/${editId}` : "/applications"} label={editId ? "К заявке" : "Заявки"} />
+      {hasHistory ? (
+        <BackLink onClick={() => navigate(-1)} label={fromCard ? "К заявке" : "Назад"} />
+      ) : (
+        <BackLink to={editId ? `/applications/${editId}` : "/applications"} label={editId ? "К заявке" : "Заявки"} />
+      )}
       <header className="na-header">
         <h1>{editId ? "Изменить анкету" : "Новая заявка"}</h1>
         <p className="na-header__lead">
@@ -559,9 +570,15 @@ export function NewApplicationPage() {
             <button type="submit" className="btn btn-primary na-side__submit" disabled={saving}>
               {saving ? "Сохраняем…" : editId ? "Сохранить и проверить заново" : "Создать заявку"}
             </button>
-            <Link className="btn na-side__cancel" to={editId ? `/applications/${editId}` : "/applications"}>
-              Отмена
-            </Link>
+            {hasHistory ? (
+              <button type="button" className="btn na-side__cancel" onClick={() => navigate(-1)}>
+                Отмена
+              </button>
+            ) : (
+              <Link className="btn na-side__cancel" to={editId ? `/applications/${editId}` : "/applications"}>
+                Отмена
+              </Link>
+            )}
             <p className="na-side__note">
               {editId
                 ? "Запрос в БКИ после правки — снова по кнопке."
