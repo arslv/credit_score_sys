@@ -83,6 +83,11 @@ export const RULESET_DOCS: RulesetDocGroup[] = [
         note: "prior_defaults (просрочки у прошлых договоров) код пока не вычисляет — строка с этим условием сейчас не срабатывает никогда.",
       },
       {
+        path: "matrix[].enabled",
+        text: "false — строка остаётся в правилах, но не действует и не показывается на вкладке «Решение по баллу». Не указано — действует.",
+        example: "- when: {goods_liquidity: low}\n  override: {auto_approve_above: 760}\n  enabled: false",
+      },
+      {
         path: "matrix[].override",
         text: "Что меняется для подошедших заявок: auto_approve_above / auto_reject_below — свои пороги балла; require_down_payment — минимальный первый взнос (доля, 0.2 = 20%).",
       },

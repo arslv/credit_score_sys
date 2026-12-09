@@ -217,6 +217,22 @@ def test_matrix_later_entry_wins_on_conflict():
     assert resolved["auto_approve_above"] == 200
 
 
+def test_matrix_disabled_entry_is_ignored_and_not_reported_missing():
+    """enabled: false (решение владельца 09.12.2026, ликвидность товара) —
+    строка не действует, даже если условие выполнено, и её поля не числятся
+    недостающими."""
+    config = _config(
+        matrix=[
+            {"when": {"goods_liquidity": "low"}, "override": {"auto_approve_above": 760}, "enabled": False},
+            {"when": {"is_repeat": True}, "override": {"auto_approve_above": 650}},
+        ]
+    )
+    resolved, missing = resolve_matrix_overrides(config, {"goods_liquidity": "low", "is_repeat": False})
+    assert resolved["auto_approve_above"] == 700
+    resolved, missing = resolve_matrix_overrides(config, {"is_repeat": False})
+    assert "goods_liquidity" not in missing
+
+
 def test_matrix_condition_on_missing_field_does_not_match():
     config = _config(matrix=[{"when": {"amount_gt": 200000}, "override": {"auto_approve_above": 780}}])
     resolved, missing = resolve_matrix_overrides(config, {})

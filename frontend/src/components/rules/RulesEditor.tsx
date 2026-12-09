@@ -6,7 +6,7 @@
 // изменение здесь сразу видно в тексте, и наоборот.
 import { useCallback, useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { employmentLabel, liquidityLabel, reasonCodeLabel } from "../../lib/labels";
+import { employmentLabel, reasonCodeLabel } from "../../lib/labels";
 import {
   FieldRow,
   InvalidContext,
@@ -70,11 +70,10 @@ function ruleMeta(rule: Config): RuleMeta {
 }
 
 // Матрица особых условий: условия и что меняется.
-const MATRIX_WHEN: Record<string, { label: string; kind: "number" | "bool" | "liquidity"; spec?: NumberSpec }> = {
-  amount_gt: { label: "Сумма рассрочки больше", kind: "number", spec: MONEY },
-  goods_liquidity: { label: "Ликвидность товара", kind: "liquidity" },
+const MATRIX_WHEN: Record<string, { label: string; kind: "number" | "bool"; spec?: NumberSpec }> = {
+  amount_gt: { label: "Сумма больше", kind: "number", spec: MONEY },
   is_repeat: { label: "Повторный клиент", kind: "bool" },
-  prior_defaults: { label: "Просрочек по прошлым договорам", kind: "number", spec: { unit: "шт.", min: 0, integer: true } },
+  prior_defaults: { label: "Просрочек было", kind: "number", spec: { min: 0, integer: true } },
 };
 
 const MATRIX_OVERRIDE: Record<string, { label: string; spec: NumberSpec }> = {
@@ -94,6 +93,14 @@ const RANGE_BOUNDS: Record<string, string> = {
   middle: "середину",
   upper: "верхнюю — осторожнее",
 };
+
+/** Цвет плитки по баллам: много — зелёный, немного — синий, ноль — серый, минус — красный. */
+function pointsTone(points: unknown): string {
+  const n = Number(points);
+  if (!Number.isFinite(n) || n === 0) return "re-tone--zero";
+  if (n < 0) return "re-tone--neg";
+  return n >= 150 ? "re-tone--hi" : "re-tone--mid";
+}
 
 function asList(value: unknown): Config[] {
   return Array.isArray(value) ? value : [];
@@ -210,7 +217,7 @@ function DecisionSection({ config, edit }: SectionProps) {
     t.auto_reject_below >= t.auto_approve_above
       ? "Должен быть ниже порога одобрения"
       : null;
-  const matrix = asList(config?.matrix);
+  const shownMatrix = visibleMatrix(asList(config?.matrix));
   return (
     <>
       <Group
@@ -242,51 +249,24 @@ function DecisionSection({ config, edit }: SectionProps) {
 
       <Group
         title="Особые условия"
-        intro="Если заявка подходит под условие — пороги меняются. Подошло несколько — действуют все, а где они расходятся, главнее нижнее."
+        intro={
+          <>
+            Обычный порог одобрения — <b className="num">{t.auto_approve_above ?? "—"}</b>. Подошло несколько условий —
+            действуют все, а где расходятся, главнее карточка с большим номером.
+          </>
+        }
       >
-        {matrix.length === 0 && <p className="re-missing">Особых условий нет.</p>}
-        <ol className="re-conds">
-          {matrix.map((entry, index) => (
-            <li key={index} className="re-cond">
-              <span className="re-cond__n" aria-hidden>
-                {index + 1}
-              </span>
-              <div className="re-cond__body">
-                <div className="re-cond__part">
-                  <span className="re-cond__tag">Если</span>
-                  <div className="re-cond__rows">
-                    {Object.entries(entry?.when ?? {}).map(([key, value], i) => (
-                      <MatrixWhen
-                        key={key}
-                        field={key}
-                        value={value}
-                        joined={i > 0}
-                        onCommit={(v) => edit((c) => void (c.matrix[index].when[key] = v))}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="re-cond__part re-cond__part--then">
-                  <span className="re-cond__tag">То</span>
-                  <div className="re-cond__rows">
-                    {Object.entries(entry?.override ?? {}).map(([key, value], i) => {
-                      const meta = MATRIX_OVERRIDE[key];
-                      return meta ? (
-                        <CondNumber
-                          key={key}
-                          label={joinLabel(meta.label, i > 0)}
-                          value={value}
-                          spec={meta.spec}
-                          onCommit={(v) => edit((c) => void (c.matrix[index].override[key] = v))}
-                        />
-                      ) : (
-                        <DevOnly key={key} name={key} value={value} />
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </li>
+        {shownMatrix.length === 0 && <p className="re-missing">Особых условий нет.</p>}
+        <ol className="re-tcards">
+          {shownMatrix.map(({ entry, index }, n) => (
+            <MatrixCard
+              key={index}
+              n={n + 1}
+              entry={entry}
+              baseApprove={typeof t.auto_approve_above === "number" ? t.auto_approve_above : null}
+              onWhen={(key, v) => edit((c) => void (c.matrix[index].when[key] = v))}
+              onOverride={(key, v) => edit((c) => void (c.matrix[index].override[key] = v))}
+            />
           ))}
         </ol>
       </Group>
@@ -294,16 +274,96 @@ function DecisionSection({ config, edit }: SectionProps) {
   );
 }
 
-/** Второе и следующие условия читаются как продолжение фразы: «…и повторный клиент». */
-function joinLabel(label: string, joined: boolean): string {
-  return joined ? `и ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label;
+// Выключенные строки (enabled: false) не действуют и в карточках не
+// показываются — так сейчас лежит условие по ликвидности товара (решение
+// владельца 09.12.2026: пока не влияет, продумаем позже). Включает разработчик в YAML.
+function visibleMatrix(matrix: Config[]): { entry: Config; index: number }[] {
+  return matrix.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry?.enabled !== false);
+}
+
+function MatrixCard({
+  n,
+  entry,
+  baseApprove,
+  onWhen,
+  onOverride,
+}: {
+  n: number;
+  entry: Config;
+  baseApprove: number | null;
+  onWhen: (key: string, v: unknown) => void;
+  onOverride: (key: string, v: number) => void;
+}) {
+  const bigId = useId();
+  const overrides = Object.entries(entry?.override ?? {});
+  const approve = entry?.override?.auto_approve_above;
+  const rest = overrides.filter(([key]) => key !== "auto_approve_above");
+  const delta = typeof approve === "number" && baseApprove !== null ? approve - baseApprove : null;
+  return (
+    <li className="re-tcard">
+      <div className="re-tcard__when">
+        <p className="re-tcard__label">
+          Когда <span aria-hidden>{n}</span>
+        </p>
+        <div className="re-tcard__rows">
+          {Object.entries(entry?.when ?? {}).map(([key, value]) => (
+            <MatrixWhen key={key} field={key} value={value} onCommit={(v) => onWhen(key, v)} />
+          ))}
+        </div>
+      </div>
+      <div className="re-tcard__then">
+        {approve !== undefined && (
+          <>
+            <label className="re-tcard__label" htmlFor={bigId}>
+              Тогда одобрение с
+            </label>
+            <div className="re-tcard__big">
+              <NumberInput
+                id={bigId}
+                value={approve}
+                spec={SCORE}
+                width={112}
+                onCommit={(v) => onOverride("auto_approve_above", v)}
+              />
+            </div>
+            <p className="re-tcard__delta">
+              {delta === null || delta === 0 ? (
+                "как обычно"
+              ) : delta > 0 ? (
+                <>
+                  <b className="re-up">+{delta}</b> к обычному · строже
+                </>
+              ) : (
+                <>
+                  <b className="re-down">−{Math.abs(delta)}</b> к обычному · мягче
+                </>
+              )}
+            </p>
+          </>
+        )}
+        {rest.length > 0 && (
+          <div className={approve !== undefined ? "re-tcard__more" : "re-tcard__rows"}>
+            {approve === undefined && <p className="re-tcard__label">Тогда</p>}
+            {rest.map(([key, value]) => {
+              const meta = MATRIX_OVERRIDE[key];
+              return meta ? (
+                <CondNumber key={key} label={meta.label} value={value} spec={meta.spec} onCommit={(v) => onOverride(key, v)} />
+              ) : (
+                <DevOnly key={key} name={key} value={value} />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </li>
+  );
 }
 
 function CondRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="re-cond__row">
+    <div className="re-tcard__row">
       {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span>{label}</span>}
-      <div className="re-cond__control">{children}</div>
+      {children}
     </div>
   );
 }
@@ -322,12 +382,10 @@ function CondNumber({
   const id = useId();
   return (
     <CondRow label={label} htmlFor={id}>
-      <NumberInput id={id} value={value} spec={spec} onCommit={onCommit} width={COND_CONTROL_WIDTH} />
+      <NumberInput id={id} value={value} spec={spec} onCommit={onCommit} width={spec?.unit === "₽" ? 130 : 96} />
     </CondRow>
   );
 }
-
-const COND_CONTROL_WIDTH = 180;
 
 /** Выбор из нескольких вариантов кнопками — все варианты видны сразу. */
 function Segmented({
@@ -342,7 +400,7 @@ function Segmented({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="rf-seg" role="radiogroup" aria-label={label} style={{ width: COND_CONTROL_WIDTH }}>
+    <div className="rf-seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -359,45 +417,22 @@ function Segmented({
   );
 }
 
-function MatrixWhen({
-  field,
-  value,
-  joined,
-  onCommit,
-}: {
-  field: string;
-  value: unknown;
-  joined: boolean;
-  onCommit: (v: unknown) => void;
-}) {
+function MatrixWhen({ field, value, onCommit }: { field: string; value: unknown; onCommit: (v: unknown) => void }) {
   const meta = MATRIX_WHEN[field];
   if (!meta) return <DevOnly name={field} value={value} />;
-  const label = joinLabel(meta.label, joined);
   if (meta.kind === "number") {
-    return <CondNumber label={label} value={value} spec={meta.spec} onCommit={onCommit} />;
-  }
-  if (meta.kind === "bool") {
-    return (
-      <CondRow label={label}>
-        <Segmented
-          label={meta.label}
-          value={value ? "yes" : "no"}
-          options={[
-            { value: "yes", label: "да" },
-            { value: "no", label: "нет" },
-          ]}
-          onChange={(v) => onCommit(v === "yes")}
-        />
-      </CondRow>
-    );
+    return <CondNumber label={meta.label} value={value} spec={meta.spec} onCommit={onCommit} />;
   }
   return (
-    <CondRow label={label}>
+    <CondRow label={meta.label}>
       <Segmented
         label={meta.label}
-        value={String(value)}
-        options={["low", "medium", "high"].map((level) => ({ value: level, label: liquidityLabel(level) }))}
-        onChange={onCommit}
+        value={value ? "yes" : "no"}
+        options={[
+          { value: "yes", label: "да" },
+          { value: "no", label: "нет" },
+        ]}
+        onChange={(v) => onCommit(v === "yes")}
       />
     </CondRow>
   );
@@ -741,23 +776,29 @@ function RatingSection({ config, edit }: SectionProps) {
         title="Работа"
         intro="Слово совпадает с началом слова в месте работы или должности: «учител» найдёт «учитель» и «учительница». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Считается первая подошедшая категория сверху."
       >
-        <ol className="re-cards re-cards--stack">
+        <ol className="re-tiles">
           {asList(r.work_categories).map((cat, i) => (
-            <li key={cat.id ?? i} className="re-card re-card--plain">
-              <div className="re-card__head">
+            <li key={cat.id ?? i} className={`re-tile ${pointsTone(cat.points)}`}>
+              <div className="re-tile__head">
+                <span className="re-tile__n" aria-hidden>
+                  {i + 1}
+                </span>
                 <TextInput
                   label="Название категории"
                   value={String(cat.label ?? "")}
-                  className="re-card__title"
+                  className="re-tile__title"
+                  multiline
                   onCommit={(v) => set((x) => void (x.work_categories[i].label = v))}
                 />
-                <NumberInput
-                  label={`${cat.label}: баллы`}
-                  value={cat.points}
-                  spec={POINTS}
-                  width={130}
-                  onCommit={(v) => set((x) => void (x.work_categories[i].points = v))}
-                />
+                <span className="re-tile__pts">
+                  <NumberInput
+                    label={`${cat.label}: баллы`}
+                    value={cat.points}
+                    spec={POINTS}
+                    width={110}
+                    onCommit={(v) => set((x) => void (x.work_categories[i].points = v))}
+                  />
+                </span>
               </div>
               <TagList
                 label={`${cat.label}: слова`}
@@ -765,8 +806,8 @@ function RatingSection({ config, edit }: SectionProps) {
                 onChange={(next) => set((x) => void (x.work_categories[i].keywords = next))}
               />
               {asList(cat.employment_types).length > 0 && (
-                <p className="re-card__note">
-                  Ещё подходит по типу занятости: {asList(cat.employment_types).map((t) => employmentLabel(t)).join(", ")}
+                <p className="re-tile__note">
+                  И тип занятости: {asList(cat.employment_types).map((t) => employmentLabel(t).toLowerCase()).join(", ")}
                 </p>
               )}
             </li>
@@ -778,26 +819,32 @@ function RatingSection({ config, edit }: SectionProps) {
         title="Прописка"
         intro="Место ищется в адресе прописки целым словом: «кизляр» не найдёт «кизлярский». Пишите только название, без «район», «р-н», «г.». Большие и маленькие буквы, ё и е, точки, дефисы и лишние пробелы не важны. Считается первая подошедшая группа сверху."
       >
-        <ol className="re-cards re-cards--stack">
+        <ol className="re-tiles">
           {asList(r.registration_groups).map((group, i) => (
-            <li key={i} className={group.refused ? "re-card re-card--plain re-card--danger" : "re-card re-card--plain"}>
-              <div className="re-card__head">
+            <li key={i} className={`re-tile ${group.refused ? "re-tone--neg" : pointsTone(group.points ?? 0)}`}>
+              <div className="re-tile__head">
+                <span className="re-tile__n" aria-hidden>
+                  {i + 1}
+                </span>
                 <TextInput
                   label="Название группы"
                   value={String(group.label ?? "")}
-                  className="re-card__title"
+                  className="re-tile__title"
+                  multiline
                   onCommit={(v) => set((x) => void (x.registration_groups[i].label = v))}
                 />
                 {group.refused ? (
                   <span className="re-badge re-badge--danger">отказ</span>
                 ) : (
-                  <NumberInput
-                    label={`${group.label}: баллы`}
-                    value={group.points ?? 0}
-                    spec={POINTS}
-                    width={130}
-                    onCommit={(v) => set((x) => void (x.registration_groups[i].points = v))}
-                  />
+                  <span className="re-tile__pts">
+                    <NumberInput
+                      label={`${group.label}: баллы`}
+                      value={group.points ?? 0}
+                      spec={POINTS}
+                      width={110}
+                      onCommit={(v) => set((x) => void (x.registration_groups[i].points = v))}
+                    />
+                  </span>
                 )}
               </div>
               <TagList

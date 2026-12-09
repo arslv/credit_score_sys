@@ -3,7 +3,18 @@
 // onCommit; неверный ввод остаётся в поле с подсказкой и в конфиг не уходит —
 // а форма знает, что есть ошибки (InvalidContext), и не даёт проверить
 // и опубликовать правила.
-import { createContext, useContext, useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 /** Регистрирует поле с ошибкой ввода: пока такие есть — публиковать нельзя. */
 export const InvalidContext = createContext<(id: string, invalid: boolean) => void>(() => {});
@@ -230,34 +241,62 @@ export function TextInput({
   onCommit,
   label,
   className,
+  multiline = false,
 }: {
   value: string;
   onCommit: (value: string) => void;
   label: string;
   className?: string;
+  /** Длинное название переносится на новые строки, а не обрезается. Enter — закончить ввод. */
+  multiline?: boolean;
 }) {
   const [text, setText] = useState(value);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (text.trim() !== value) setText(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  // Высота по тексту: поле растёт вместе с названием.
+  useLayoutEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
   const error = text.trim() === "" ? "Заполните название" : null;
   useReportInvalid(Boolean(error));
   const errorId = useId();
+  const common = {
+    className: ["rf-text", multiline ? "rf-text--multiline" : "", error ? "rf-text--error" : "", className ?? ""]
+      .filter(Boolean)
+      .join(" "),
+    value: text,
+    "aria-label": label,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? errorId : undefined,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const next = e.target.value.replace(/\s*\n\s*/g, " ");
+      setText(next);
+      if (next.trim()) onCommit(next.trim());
+    },
+  };
   return (
     <span className="rf-num-wrap">
-      <input
-        type="text"
-        className={["rf-text", error ? "rf-text--error" : "", className ?? ""].join(" ").trim()}
-        value={text}
-        aria-label={label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        onChange={(e) => {
-          setText(e.target.value);
-          if (e.target.value.trim()) onCommit(e.target.value.trim());
-        }}
-      />
+      {multiline ? (
+        <textarea
+          ref={areaRef}
+          rows={1}
+          {...common}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      ) : (
+        <input type="text" {...common} />
+      )}
       {error && (
         <span id={errorId} className="rf-error">
           {error}

@@ -52,13 +52,16 @@ test("кнопочный режим: слово в группу прописки
   await expect(page.getByRole("button", { name: "Проверить на истории" })).toBeEnabled();
   await expect(yamlBox).toHaveValue(/value: 22/);
 
-  // Особые условия: «да/нет» — кнопками, второе условие читается через «и».
+  // Особые условия — карточки «Когда → Тогда»: «да/нет» кнопками, крупный
+  // порог одобрения с разницей к обычному; ликвидность товара не показываем.
   await page.getByRole("tab", { name: "Решение по баллу" }).click();
   const repeat = page.getByRole("radiogroup", { name: "Повторный клиент" });
   await repeat.getByRole("radio", { name: "нет" }).click();
   await expect(repeat.getByRole("radio", { name: "нет" })).toHaveAttribute("aria-checked", "true");
   await expect(yamlBox).toHaveValue(/is_repeat: false/);
-  await expect(page.getByLabel("и просрочек по прошлым договорам")).toHaveValue("0");
+  await expect(page.getByLabel("Просрочек было")).toHaveValue("0");
+  await expect(page.getByText("−50 к обычному · мягче")).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText("Ликвидность")).toHaveCount(0);
 });
 
 // T23: ролей три — правила меняет admin; оператор сюда не допускается.

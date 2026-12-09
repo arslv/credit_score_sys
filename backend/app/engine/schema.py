@@ -164,6 +164,9 @@ class MatrixEntry(BaseModel):
 
     when: dict[str, Any]
     override: dict[str, Any]
+    # false — строка остаётся в правилах, но не действует (решение владельца
+    # 09.12.2026: ликвидность товара пока ни на что не влияет, продумаем позже).
+    enabled: bool = True
 
 
 class StageBCompletenessConfig(BaseModel):

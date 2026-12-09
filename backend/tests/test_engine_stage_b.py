@@ -16,6 +16,7 @@ from app.engine.clients import find_or_create_client
 from app.engine.rules import _MISSING, get_field, parse_matrix_key
 from app.engine.schema import load_ruleset_from_yaml
 from app.engine.stage_b_pipeline import finalize_stage_b, run_stage_b
+from app.engine.versions import get_active_ruleset_version, load_config, save_ruleset_version
 from app.models import (
     Application,
     Check,
@@ -685,11 +686,23 @@ async def test_bki_reject_on_low_score_regardless_of_down_payment(
         assert decision.required_down_pay is None
 
 
+async def _enable_all_matrix_rows(session_factory) -> None:
+    """dev.yaml держит строку матрицы по ликвидности выключенной (решение
+    владельца 09.12.2026). Механизм require_down_payment проверяем, включив
+    её в отдельной версии правил поверх активной."""
+    async with session_factory() as session:
+        config = load_config(await get_active_ruleset_version(session))
+        matrix = [entry.model_copy(update={"enabled": True}) for entry in config.matrix]
+        await save_ruleset_version(session, config.model_copy(update={"matrix": matrix}), author_id=None)
+        await session.commit()
+
+
 async def test_bki_reject_even_when_matrix_requires_down_payment(
     partner_admin, partner_client, storage, session_factory, active_ruleset
 ):
     """Матрица подняла бы порог/потребовала взнос, но скор ниже порога
     автоотказа И ПОСЛЕ этого повышения — отказ, предложение не возникает."""
+    await _enable_all_matrix_rows(session_factory)
     payload = {**_DEFAULT_STAGE_B_PAYLOAD, "deal": {"goods_category_code": "clothing_footwear"}}  # liquidity=low
     external_id, application_id = await _prepare_application_at_stage_b(
         partner_admin, partner_client, storage, session_factory, stage_b_payload=payload,
@@ -721,6 +734,7 @@ async def test_risk_tariff_down_payment_required_when_actual_payment_insufficien
     """Точное условие альтернативного тарифа по риску: решение было бы
     approve, если бы выполнялось require_down_payment из матрицы, а фактический
     взнос меньше -> предложение (gray_zone), не отказ."""
+    await _enable_all_matrix_rows(session_factory)
     payload = {**_DEFAULT_STAGE_B_PAYLOAD, "deal": {"goods_category_code": "clothing_footwear"}}  # liquidity=low
     external_id, application_id = await _prepare_application_at_stage_b(
         partner_admin, partner_client, storage, session_factory, stage_b_payload=payload,

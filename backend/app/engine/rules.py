@@ -172,11 +172,13 @@ def resolve_matrix_overrides(
     config: RulesetConfig, features: dict[str, Any]
 ) -> tuple[dict[str, Any], set[str]]:
     """Базовые score_thresholds + переопределения подошедших строк матрицы,
-    применённые по порядку (поздние строки переопределяют более ранние)."""
+    применённые по порядку (поздние строки переопределяют более ранние).
+    Выключенные строки (enabled: false) не проверяются вовсе — и в
+    недостающие признаки их поля тоже не попадают."""
     resolved: dict[str, Any] = config.score_thresholds.model_dump()
     missing: set[str] = set()
     for entry in config.matrix:
-        if _matrix_entry_matches(entry, features, missing):
+        if entry.enabled and _matrix_entry_matches(entry, features, missing):
             resolved.update(entry.override)
     return resolved, missing
 

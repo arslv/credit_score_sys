@@ -173,8 +173,11 @@ score_thresholds:
 matrix:
   - when: {amount_gt: 200000}
     override: {auto_approve_above: 780}
+  # Ликвидность товара пока не влияет (решение владельца 09.12.2026):
+  # строка остаётся, чтобы продумать её позже, но выключена.
   - when: {goods_liquidity: low}
     override: {auto_approve_above: 760, require_down_payment: 0.20}
+    enabled: false
   - when: {is_repeat: true, prior_defaults: 0}
     override: {auto_approve_above: 650}
 

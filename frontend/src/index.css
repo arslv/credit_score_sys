@@ -1951,6 +1951,14 @@ mark {
   box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
 
+.rf-text--multiline {
+  display: block;
+  height: auto;
+  min-height: 34px;
+  resize: none;
+  overflow: hidden;
+}
+
 .rf-text--error {
   border-color: var(--status-bad);
 }
@@ -2312,90 +2320,204 @@ mark {
   font-size: var(--font-sm);
 }
 
-/* Особые условия: номер, «Если» строками, «То» строками на подложке.
-   Все поля одной ширины — значения стоят ровным столбцом. */
-.re-conds {
+/* Особые условия — карточки «Когда → Тогда» (вариант C, 09.12.2026):
+   сверху условие, снизу на подсветке крупно новый порог и разница с обычным. */
+.re-tcards {
   display: grid;
-  gap: var(--space-2);
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.re-cond {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
-}
-
-.re-cond__n {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 11px;
-  border: var(--line);
-  border-radius: 50%;
-  background: var(--color-subtle);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
-}
-
-.re-cond__body {
+.re-tcard {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  border: var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   background: var(--color-bg);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
 }
 
-.re-cond__part {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+.re-tcard__when {
+  padding: var(--space-3) 14px;
 }
 
-.re-cond__part--then {
-  border-top: var(--line);
-  background: var(--color-subtle);
+.re-tcard__then {
+  flex: 1;
+  padding: var(--space-3) 14px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--color-accent) 22%, transparent);
+  background: linear-gradient(180deg, var(--color-accent-soft), transparent);
 }
 
-.re-cond__tag {
-  padding-top: 9px;
-  font-size: var(--font-xs);
+.re-tcard__label {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 var(--space-2);
+  font-size: 11px;
   font-weight: var(--weight-bold);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
 
-.re-cond__part--then .re-cond__tag {
-  color: var(--color-accent);
+.re-tcard__label span {
+  font-variant-numeric: tabular-nums;
 }
 
-.re-cond__rows {
+.re-tcard__rows {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
-.re-cond__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-3);
+.re-tcard__row {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: 34px;
   font-size: var(--font-sm);
 }
 
-.re-cond__control {
-  display: flex;
-  justify-content: flex-end;
+/* Крупное число выглядит как текст; рамка — при наведении и в фокусе. */
+.re-tcard__big .rf-num {
+  height: 46px;
+  margin-left: -9px;
+  border-color: transparent;
+  background: transparent;
 }
 
-/* Кнопки-варианты (да/нет, ликвидность). */
+@media (hover: hover) {
+  .re-tcard__big .rf-num:hover {
+    border-color: var(--color-border-strong);
+  }
+}
+
+.re-tcard__big .rf-num:focus-within {
+  border-color: var(--color-accent);
+}
+
+.re-tcard__big .rf-num__unit {
+  font-size: var(--font-sm);
+}
+
+.re-tcard__big .rf-num input {
+  padding-left: var(--space-2);
+  font-size: 26px;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.re-tcard__delta {
+  margin: 6px 0 0;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.re-up {
+  color: var(--status-gray);
+}
+
+.re-down {
+  color: var(--status-ok);
+}
+
+.re-tcard__more {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+/* Плитки категорий работы и групп прописки: цветная полоска слева — много
+   баллов или мало, номер — порядок проверки. */
+.re-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.re-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: var(--space-3) 14px 14px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+.re-tile::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  left: -1px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone);
+}
+
+.re-tone--hi { --tone: var(--status-ok); }
+.re-tone--mid { --tone: var(--color-accent); }
+.re-tone--zero { --tone: var(--color-text-muted); }
+.re-tone--neg { --tone: var(--status-bad); }
+
+.re-tile__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.re-tile__n {
+  flex-shrink: 0;
+  min-width: 14px;
+  padding-top: 8px;
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.re-tile__head > .rf-num-wrap:has(.re-tile__title) {
+  flex: 1;
+  min-width: 0;
+  justify-items: stretch;
+}
+
+/* Название правится на месте: выглядит как заголовок, рамка — при наведении и фокусе. */
+.re-tile__title {
+  width: 100%;
+  padding: 6px;
+  line-height: 1.4;
+  border-color: transparent;
+  background: transparent;
+  font-weight: var(--weight-bold);
+}
+
+@media (hover: hover) {
+  .re-tile__title:hover {
+    border-color: var(--color-border);
+  }
+}
+
+.re-tile__pts .rf-num input {
+  color: var(--tone);
+}
+
+.re-tile__note {
+  margin: 0;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+/* Кнопки-варианты (да/нет). */
 .rf-seg {
   display: flex;
   height: 34px;
